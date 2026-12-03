@@ -1,0 +1,46 @@
+# integration_platform
+
+Навчальний проєкт курсу «Інтеграційні сервіси на FastAPI для ERP, ЕДО та AI-агентів».
+
+Платформа забирає дані з 1С/BAS, Excel/CSV, «Вчасно», M.E.Doc/FREDO і YouControl/Opendatabot, перевіряє й нормалізує їх, зберігає в PostgreSQL і MinIO, будує звірку первинки та аналітику, а поверх працює AI-агент. Кроки 1–11 будують модульний моноліт, на кроці 12 він ділиться на сервіси.
+
+## Швидкий старт
+
+Потрібні: Git, [uv](https://docs.astral.sh/uv/), Docker Desktop (або Docker Engine з Compose).
+
+```bash
+git clone https://github.com/VovaD199/fastapi-integrations-course-2026.git
+cd fastapi-integrations-course-2026
+uv sync                        # Python 3.12 + залежності у .venv
+uv run pre-commit install      # хуки перед кожним комітом
+cp .env.example .env           # локальні налаштування (працює і в PowerShell)
+docker compose up -d --wait    # PostgreSQL, Redis, MinIO
+uv run pytest                  # усі тести мають пройти
+```
+
+## Структура
+
+```
+src/integration_platform/
+  connectors/   # конектори до джерел (крок 5)
+  ingestion/    # валідація, нормалізація, карантин (кроки 3, 8)
+  documents/    # API документів (кроки 2, 6)
+  agent/        # AI-агент (крок 13)
+  contracts/    # спільні канонічні моделі й події (крок 3)
+tests/
+docs/step-XX-<назва>/   # матеріали кроків: README, вправи, розв'язки, квіз
+```
+
+Модулі спілкуються лише через публічний інтерфейс (`__all__` у `__init__.py` модуля). Тест `tests/test_project_structure.py` перевіряє це правило.
+
+## Кроки курсу
+
+| Крок | Тема | Матеріали |
+|---|---|---|
+| 1 | Середовище розробки | [docs/step-01-environment](docs/step-01-environment/README.md) |
+| 2 | API-сервіси (FastAPI) | з'явиться |
+| 3–13 | Pydantic, тести, конектори, БД, MinIO, ARQ, моніторинг, аналітика, CI, сервіси, AI-агенти | з'являться |
+
+## Ліцензія
+
+Код поширюється за ліцензією [MIT](LICENSE).
