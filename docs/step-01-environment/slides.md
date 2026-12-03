@@ -39,7 +39,7 @@ uv run pytest         # без activate
 ## ruff ловить справжні баги
 
 ```python
-def collect_edrpou(code, codes=[]):   # B006
+def collect_edrpou(code, codes=[]):  # B006
     codes.append(code)
     return codes
 ```
