@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Карта архітектури курсу</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical diagram for a learner and a client
+   IDEA a control-room schematic of the data plant, lit up step by step as the course builds it
+   PICTURE the full pipeline from sources to agent, nodes coloured by future service, zones appear at step 12
+   COLOUR steel panel ground, black ink, blue connectors, green core, amber gateway, magenta agent, red selection
+   TYPE Inter Tight 600 + Inter
+   LAYOUT title and controls on top, diagram full width, details panel and service summary below; phone scrolls diagram sideways */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9edf0,#14181b);--panel:light-dark(#ffffff,#1d2226);--ink:light-dark(#111417,#eef1f3);--muted:light-dark(#4b5560,#a3adb6);--line:light-dark(#c3cbd2,#3a434a);
+--src:light-dark(#5b6670,#9aa6b0);--conn:light-dark(#1d5fa8,#6aa7ec);--core:light-dark(#157347,#4cc38a);--gw:light-dark(#b45309,#f0a050);--ag:light-dark(#a3185a,#ef6fa8);--cross:light-dark(#3f4b56,#8d9aa5);--sel:light-dark(#e8251a,#ff5a4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4vw,44px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+.lead{margin:0;max-width:68ch;color:var(--muted)}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-top:18px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{font:500 15px Inter,sans-serif;color:var(--ink);background:none;border:0;padding:10px 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,input:focus-visible,.node:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+.range{display:flex;align-items:center;gap:12px;flex:1 1 320px}
+.range input{flex:1;accent-color:var(--sel);height:44px}
+.range output{font:600 15px Inter,sans-serif;white-space:nowrap;min-width:6.5em}
+.steptitle{font-size:14px;color:var(--muted);margin-top:4px}
+.board{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:18px}
+.scroll{overflow-x:auto}
+svg#map{display:block;width:100%;min-width:900px;height:auto}
+svg text{font-family:Inter,sans-serif;fill:var(--ink)}
+.node{cursor:pointer}
+.node rect.box{fill:var(--panel);stroke-width:2}
+.node .lab{font-weight:600;font-size:14px}
+.node .sub{font-size:12px;fill:var(--muted)}
+.node .tag{font-size:11px;font-weight:600}
+.node.off{opacity:.38}
+.node.off rect.box{stroke-dasharray:5 4}
+.node.sel rect.box{stroke:var(--sel);stroke-width:3}
+.node:hover rect.box{stroke-width:3}
+.edge{fill:none;stroke:var(--line);stroke-width:1.6}
+.edge.hot{stroke:var(--sel);stroke-width:2.4}
+.edge.off{opacity:.35;stroke-dasharray:4 4}
+.zone{fill-opacity:.08;stroke-width:1.5;stroke-dasharray:6 5}
+.zlab{font-size:12px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--muted);margin:10px 4px 2px}
+.legend i{display:inline-block;width:12px;height:12px;border:2px solid;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;margin-top:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card h2{font:600 24px/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.01em;margin:0 0 6px}
+.card h3{font:600 18px "Inter Tight",Inter,sans-serif;margin:0 0 10px}
+.meta{font-size:14px;font-weight:600;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.chips span{font-size:13px;border:1px solid var(--line);border-radius:99px;padding:2px 10px}
+.card p{margin:0 0 10px}
+.where{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.svc{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.svc li{border-left:4px solid;padding:2px 0 2px 12px;font-size:15px}
+.svc b{display:block}
+.note{font-size:13px;color:var(--muted);margin-top:12px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="band"><div class="wrap">
+  <h1>Карта архітектури integration_platform</h1>
+  <p class="lead">Дані йдуть з п'яти джерел через конектори, валідацію і карантин у PostgreSQL та MinIO, далі в звірку й аналітику, а поверх працює AI-агент. Рухайте повзунок, щоб побачити, що вже збудовано на кожному кроці. Натисніть на блок, щоб прочитати, навіщо він і на якому кроці з'являється.</p>
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Архітектура">
+      <button id="b-mono" aria-pressed="false">Моноліт, кроки 1–11</button>
+      <button id="b-svc" aria-pressed="false">Сервіси, кроки 12–13</button>
+    </div>
+    <div class="range">
+      <label for="step">Збудовано до кроку</label>
+      <input id="step" type="range" min="1" max="13" value="11">
+      <output id="stepout" for="step">крок 11</output>
+    </div>
+  </div>
+  <div class="steptitle" id="steptitle"></div>
+
+  <div class="board">
+    <div class="scroll"><svg id="map" viewBox="0 0 1160 560" role="img" aria-label="Схема платформи інтеграцій: джерела, конектори, ingestion, сховища, аналітика, шлюз і AI-агент"></svg></div>
+    <div class="legend">
+      <span><i style="border-color:var(--src)"></i>Джерела</span>
+      <span><i style="border-color:var(--conn)"></i>Конектори</span>
+      <span><i style="border-color:var(--core)"></i>Ядро: ingestion, БД, API, аналітика</span>
+      <span><i style="border-color:var(--gw)"></i>Вхід: FastAPI / Gateway</span>
+      <span><i style="border-color:var(--ag)"></i>AI-агент</span>
+      <span><i style="border-color:var(--cross)"></i>Наскрізне</span>
+      <span>Пунктир: ще не збудовано на вибраному кроці</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <article class="card" id="detail" aria-live="polite">
+      <h2 id="d-title"></h2>
+      <div class="meta" id="d-meta"></div>
+      <div class="chips" id="d-tech"></div>
+      <p id="d-text"></p>
+      <div class="where" id="d-where"></div>
+    </article>
+    <aside class="card">
+      <h3>Поділ на кроці 12: 3–4 сервіси</h3>
+      <ul class="svc">
+        <li style="border-color:var(--conn)"><b>Сервіс конекторів</b>Усі чотири типи конекторів і BaseConnector. Публікує події в чергу.</li>
+        <li style="border-color:var(--core)"><b>Ядро / БД</b>Ingestion, карантин, PostgreSQL, MinIO, API документів і аналітика.</li>
+        <li style="border-color:var(--gw)"><b>Шлюз</b>Простий Gateway (Traefik або Nginx): єдина точка входу і маршрутизація.</li>
+        <li style="border-color:var(--ag)"><b>AI-агент</b>Окремий сервіс з MCP, ходить до решти лише через шлюз.</li>
+      </ul>
+      <p class="note">Зв'язок: базовий HTTP між сервісами і черга подій. Transactional Outbox і Circuit Breaker розбираємо концептуально, Kubernetes не входить (журнал рішень, 2026-12-03).</p>
+    </aside>
+  </div>
+</div></div>
+
+<script>
+{
+const WEEKS={1:'1',2:'2',3:'3',4:'3',5:'4–6',6:'7',7:'8',8:'8',9:'9',10:'10',11:'10',12:'11–12',13:'13–15'};
+const STEPS={1:'Середовище розробки',2:'API-сервіси (FastAPI)',3:'Валідація та моделі',4:'Тести',5:'HTTP-конектори',6:'База даних',7:'Оригінали документів',8:'Фонові завдання',9:'Моніторинг',10:'Аналітика',11:'Контрактні тести та CI',12:'Мікросервісна архітектура',13:'AI-агенти'};
+const SVC={src:'Зовнішня система, не частина платформи.',conn:'Моноліт: пакет connectors/. Крок 12: сервіс конекторів.',core:'Моноліт: пакети ingestion/ і documents/. Крок 12: сервіс ядра з базою даних.',gw:'Вхідна точка: на кроках 2–11 сам FastAPI-застосунок, з кроку 12 окремий шлюз.',ag:'Моноліт: пакет agent/. Крок 12–13: окремий сервіс AI-агента.',cross:'Наскрізне: стосується всіх модулів, а згодом усіх сервісів.'};
+const N=(id,x,y,w,h,layer,label,sub,steps,tech,text,mode)=>({id,x,y,w,h,layer,label,sub,steps,tech,text,mode});
+const nodes=[
+N('s1c',10,165,194,50,'src','1С / BAS','OData / HTTP-сервіс',[5],['OData','HTTP-сервіси 1С'],'Внутрішня ERP. Забираємо не лише замовлення й накладні, а й будь-які сутності: залишки на складі, обороти по рахунках 207, 205. Працюємо з моком, максимально близьким до реального OData.'),
+N('sxls',10,230,194,50,'src','Excel / CSV','вивантаження ERP',[5],['openpyxl','pandas','csv'],'Файлові вивантаження з корпоративних ERP. Типові пастки: числа з пробілами й комами, дати в різних форматах, ЄДРПОУ без ведучих нулів.'),
+N('svch',10,295,194,38,'src','«Вчасно»','ЕДО, JSON API',[5],['REST','JSON','токен'],'Первинка з українського ЕДО: накладні, акти, рахунки. Відпрацьовуємо пагінацію, авторизацію і повтори.'),
+N('syc',10,340,194,38,'src','YouControl / Opendatabot','дані контрагентів',[5],['REST','JSON'],'Профіль контрагента і фінпоказники за ЄДРПОУ. Потрапляють у таблицю звірки і в резюме ризиків від агента.'),
+N('smd',10,390,194,50,'src','M.E.Doc / FREDO','XML-вивантаження',[5],['XML','lxml'],'Первинні документи у XML: розбір структури й кодувань, перетворення в raw-модель.'),
+N('cbase',240,105,180,45,'conn','BaseConnector','спільний інтерфейс',[5],['httpx.AsyncClient','tenacity','respx'],'Один інтерфейс для всіх джерел: таймаути, пагінація, авторизація, повтори з backoff. respx мокає зовнішні API, тож тести не потребують реальних систем. Крок 5 розширено до ~3 тижнів: це серце проєкту.'),
+N('codata',240,165,180,50,'conn','OData-конектор','1С / BAS',[5],['httpx','OData $filter, $top'],'Універсальний підхід до 1С/BAS: документи приходу й розходу, вибірки по конкретних рахунках і залишках через параметри запиту.'),
+N('cfile',240,230,180,50,'conn','Файловий конектор','Excel / CSV',[5],['pandas','openpyxl'],'Читає вивантаження з корпоративних ERP і віддає raw-записи тим самим інтерфейсом, що й HTTP-конектори.'),
+N('crest',240,295,180,83,'conn','REST-конектор','«Вчасно», YouControl',[5],['httpx','tenacity','respx'],'JSON API з пагінацією й авторизацією. Один тип конектора, дві конфігурації: ЕДО «Вчасно» і перевірка контрагентів.'),
+N('cxml',240,390,180,50,'conn','XML-конектор','M.E.Doc / FREDO',[5],['lxml','xml.etree'],'Розбирає XML-вивантаження первинних документів у raw-моделі.'),
+N('iarq',470,105,180,45,'core','Планувальник ARQ','синхронізація за розкладом',[8],['ARQ','Redis','cron'],'Фонові задачі запускають конектори за розкладом з повторами та ідемпотентністю. ARQ обрано в журналі рішень, Celery лише оглядово.'),
+N('ev',470,165,180,50,'core','Подія в моноліті','document.received · Redis',[8],['ARQ','Redis'],'Перше знайомство з подієвою моделлю: конектор повідомляє, що отримав документ, а ingestion його обробляє.','mono'),
+N('broker',470,165,180,50,'core','Черга подій','RabbitMQ / Redis Streams',[12],['RabbitMQ або Redis Streams','DLQ'],'Асинхронний зв\'язок між сервісами: конектори публікують події, ядро споживає їх ідемпотентно, збійні потрапляють у dead letter queue. Transactional Outbox лише концептуально.','svc'),
+N('ival',470,240,180,50,'core','Валідація','raw → Pydantic',[3,4],['Pydantic v2','Decimal','кастомні типи'],'Raw-модель як прийшло з джерела. Перевірки ЄДРПОУ з ведучими нулями, IBAN, сум без ПДВ / ПДВ / разом через Decimal, кривих дат і чисел. Тести на «биті» дані і формули ПДВ на кроці 4.'),
+N('inorm',470,305,180,50,'core','Нормалізація','raw → canonical',[3],['Pydantic v2','пакет contracts'],'Єдина канонічна модель: Counterparty, Invoice, InvoiceLine, PurchaseOrder і універсальна позиція залишків / рух по рахунку. Пакет contracts згодом спільний для всіх сервісів.'),
+N('iq',470,370,180,50,'core','Карантин','биті записи, перепрогін',[8],['таблиця quarantine','ARQ'],'Записи, що не пройшли валідацію, не губляться: зберігаються з причиною помилки. Після виправлення їх можна перепрогнати.'),
+N('dpg',700,105,170,125,'core','PostgreSQL','окремі схеми модулів',[6],['SQLAlchemy 2.0 async','Alembic','ON CONFLICT'],'Канонічні дані, upsert проти дублів, транзакції, історія змін. Таблиці замовлень, первинки й складських записів зв\'язані так, щоб легко додати нову сутність.'),
+N('dvec',700,245,170,50,'core','pgvector','ембеддинги документів',[13],['pgvector','RAG'],'Розширення PostgreSQL для пошуку по тексту документів. Його використовує AI-агент.'),
+N('dmin',700,310,170,60,'core','MinIO (S3)','оригінали з хешем',[7],['aioboto3 / boto3','S3 API'],'Сирі відповіді й файли (XML, PDF) з хешем вмісту, а запис у БД посилається на оригінал. Адміністрування сховища не розбираємо.'),
+N('aapi',920,105,200,50,'core','API документів','/api/v1/documents',[2,12],['FastAPI','версіонування'],'Читання документів і статусів. Стабільні контракти /api/v1, бо на кроці 12 ці ендпоінти стають міжсервісними.'),
+N('arec',920,175,200,60,'core','Звірка','ERP — ЕДО — контрагент',[10],['pandas / polars'],'Зведена таблиця: замовлення ERP проти первинки ЕДО і профілю контрагента. Суми без ПДВ, ПДВ, разом, розбіжності, залишки.'),
+N('apq',920,255,200,50,'core','Parquet / Excel','звіти й вибірки',[10],['Parquet','pandas'],'Щоденний звіт якості даних і аналітична вибірка по складу або рахунку.'),
+N('ast',920,325,200,50,'core','Streamlit','за потреби',[10],['Streamlit'],'Легкий інтерфейс над вивантаженнями. Підключаємо, якщо знадобиться.'),
+N('app',470,18,400,62,'gw','FastAPI-застосунок','/health · /documents · /sync/{source}',[2],['FastAPI','Uvicorn','Depends','lifespan'],'Один застосунок з роутерами для всіх модулів. Перед ним 1–2 дні практики HTTP-клієнта (API НБУ → Pandas), а тут одразу домовляємося про єдиний формат відповідей і помилок.','mono'),
+N('gw',470,18,400,62,'gw','Gateway','Traefik / Nginx · маршрутизація',[12],['Traefik або Nginx','health checks'],'Простий шлюз: єдина точка входу, маршрутизація до сервісів, базова авторизація.','svc'),
+N('ag',920,18,200,62,'ag','AI-агент','LangChain · LangGraph · MCP',[13],['LangChain','LangGraph','MCP','pgvector'],'Шукає розбіжності між замовленнями й первинкою і пояснює, де проблема; відповідає про залишки й рух по рахунках; резюмує ризики контрагента. Human-in-the-loop: готує чернетки дій і листів, нічого не змінює без підтвердження. Read-only за замовчуванням, журнал викликів. Окремо обговорюємо архітектуру підключення пошти для комерційних пропозицій.'),
+N('xenv',20,480,360,60,'cross','Середовище','uv · ruff · pre-commit · Docker Compose',[1],['Python 3.12+','uv / Poetry','ruff','pre-commit','Docker Compose'],'Акцент на uv/Poetry, ruff і pre-commit. docker-compose.yml з PostgreSQL, Redis і MinIO та .env.example даємо готовими, як «чорну скриньку».'),
+N('xtest',400,480,360,60,'cross','Тести','pytest · respx · контрактні тести',[4,11],['pytest','respx','GitHub Actions'],'pytest з кроку 4, контрактні тести на записаних відповідях API на кроці 11. Один готовий workflow GitHub Actions (ruff + pytest), решта CI у курсі DevOps.'),
+N('xmon',780,480,360,60,'cross','Моніторинг','structlog · Prometheus · Grafana',[9],['structlog','Prometheus','Grafana','OpenTelemetry'],'structlog повністю, з маскуванням чутливих даних. Кілька метрик (синхронізації, помилки, карантин) і готовий дашборд Grafana. OpenTelemetry лише для передачі trace id.')
+];
+const edges=[['s1c','codata'],['sxls','cfile'],['svch','crest'],['syc','crest'],['smd','cxml'],['codata','EV'],['cfile','EV'],['crest','EV'],['cxml','EV'],['iarq','cbase'],['EV','ival'],['ival','inorm'],['ival','iq','arc'],['inorm','dpg'],['inorm','dmin'],['dpg','dvec'],['dpg','aapi'],['dpg','arec'],['arec','apq'],['apq','ast'],['TOP','aapi'],['ag','TOP']];
+const zones=[[228,92,206,370,'conn','Сервіс конекторів'],[458,92,674,370,'core','Ядро / БД'],[458,6,424,82,'gw','Шлюз'],[908,6,224,82,'ag','AI-агент']];
+const svg=document.getElementById('map'),range=document.getElementById('step');
+let step=11,sel='xenv';
+try{const s=localStorage.getItem('arch-step');if(s)step=+s}catch(e){}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svcMode=()=>step>=12;
+const visible=n=>!n.mode||(n.mode==='svc')===svcMode();
+const built=n=>Math.min(...n.steps)<=step;
+const get=id=>{if(id==='EV')id=svcMode()?'broker':'ev';if(id==='TOP')id=svcMode()?'gw':'app';return nodes.find(n=>n.id===id)};
+function path(a,b,kind){
+  if(kind==='arc'){const x=a.x+a.w,y1=a.y+a.h/2,y2=b.y+b.h/2;return `M${x} ${y1}C${x+38} ${y1},${x+38} ${y2},${x+4} ${y2}`}
+  if(b.x>=a.x+a.w){const x1=a.x+a.w,y1=a.y+a.h/2,x2=b.x,y2=b.y+b.h/2,m=(x1+x2)/2;return `M${x1} ${y1}C${m} ${y1},${m} ${y2},${x2-4} ${y2}`}
+  if(b.x+b.w<=a.x){const x1=a.x,y1=a.y+a.h/2,x2=b.x+b.w,y2=b.y+b.h/2,m=(x1+x2)/2;return `M${x1} ${y1}C${m} ${y1},${m} ${y2},${x2+4} ${y2}`}
+  const x1=a.x+a.w/2,x2=b.x+b.w/2,y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;return `M${x1} ${y1}C${x1} ${m},${x2} ${m},${x2} ${y2-4}`;
+}
+function draw(){
+  let h=`<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--line)"/></marker><marker id="arh" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--sel)"/></marker></defs>`;
+  if(svcMode())h+=zones.map(([x,y,w,hh,l,t])=>`<rect class="zone" x="${x}" y="${y}" width="${w}" height="${hh}" rx="12" fill="var(--${l})" stroke="var(--${l})"/><text class="zlab" x="${x+10}" y="${y+hh-6}" fill="var(--${l})" style="fill:var(--${l})">${esc(t)}</text>`).join('');
+  const selN=get(sel);
+  h+=edges.map(([f,t,k])=>{const a=get(f),b=get(t);const hot=selN&&(a===selN||b===selN);const off=!(built(a)&&built(b));return `<path class="edge${hot?' hot':''}${off?' off':''}" d="${path(a,b,k)}" marker-end="url(#${hot?'arh':'ar'})"/>`}).join('');
+  h+=nodes.filter(visible).map(n=>{
+    const st=n.steps.map(s=>'К'+s).join(', ');const two=n.h>=48;
+    const ly=two?n.y+n.h/2-3:n.y+n.h/2+5;
+    return `<g class="node${built(n)?'':' off'}${n.id===sel?' sel':''}" data-id="${n.id}" tabindex="0" role="button" aria-label="${esc(n.label+', крок '+n.steps.join(' і '))}">
+<rect class="box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8" stroke="var(--${n.layer})"/>
+<rect x="${n.x}" y="${n.y}" width="6" height="${n.h}" rx="3" fill="var(--${n.layer})"/>
+<text class="lab" x="${n.x+16}" y="${ly}">${esc(n.label)}</text>
+${two?`<text class="sub" x="${n.x+16}" y="${n.y+n.h/2+15}">${esc(n.sub)}</text>`:''}
+${n.layer==='src'?'':`<text class="tag" x="${n.x+n.w-8}" y="${n.y+15}" text-anchor="end" style="fill:var(--${n.layer})">${st}</text>`}</g>`}).join('');
+  svg.innerHTML=h;
+}
+function detail(){
+  const n=get(sel);if(!n)return;
+  document.getElementById('d-title').textContent=n.label;
+  const first=Math.min(...n.steps);
+  document.getElementById('d-meta').textContent=n.steps.map(s=>`Крок ${s}: ${STEPS[s]}, тиждень ${WEEKS[s]}`).join(' · ')+(built(n)?'':` · ще не збудовано на кроці ${step}`);
+  document.getElementById('d-tech').innerHTML=n.tech.map(t=>`<span>${esc(t)}</span>`).join('');
+  document.getElementById('d-text').textContent=n.text;
+  document.getElementById('d-where').textContent=SVC[n.layer];
+}
+function setStep(v){
+  step=+v;range.value=step;
+  if(!visible(get(sel)||nodes[0])){sel=sel==='app'?'gw':sel==='gw'?'app':sel==='ev'?'broker':sel==='broker'?'ev':sel}
+  document.getElementById('stepout').textContent='крок '+step;
+  document.getElementById('steptitle').textContent=`Крок ${step}: ${STEPS[step]}, тиждень ${WEEKS[step]}. ${svcMode()?'Платформа розбита на сервіси.':'Модульний моноліт з чіткими межами пакетів.'}`;
+  document.getElementById('b-mono').setAttribute('aria-pressed',String(!svcMode()));
+  document.getElementById('b-svc').setAttribute('aria-pressed',String(svcMode()));
+  try{localStorage.setItem('arch-step',step)}catch(e){}
+  draw();detail();
+}
+svg.addEventListener('click',e=>{const g=e.target.closest('.node');if(g){sel=g.dataset.id;draw();detail()}});
+svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('.node');if(g){e.preventDefault();sel=g.dataset.id;draw();detail();const n=svg.querySelector(`[data-id="${sel}"]`);n&&n.focus()}}});
+range.addEventListener('input',()=>setStep(range.value));
+document.getElementById('b-mono').onclick=()=>setStep(11);
+document.getElementById('b-svc').onclick=()=>setStep(13);
+setStep(step);
+}
+</script>
+</body>
+</html>
