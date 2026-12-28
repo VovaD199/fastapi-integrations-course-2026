@@ -63,7 +63,7 @@ def amounts_add_up(self) -> Self:
     return self
 ```
 
-Допуск в 1 копійку для ПДВ
+Допуск в 1 копійку для ПДВ · ціна за одиницю: `UnitPrice`, 6 знаків
 
 ---
 
@@ -92,7 +92,7 @@ def amounts_add_up(self) -> Self:
 
 ```python
 class Settings(BaseSettings):
-    jwt_secret_key: SecretStr = Field(..., min_length=32)
+    jwt_secret_key: SecretStr = Field(default=SecretStr(DEV_JWT_SECRET), min_length=32)
     access_token_expire_minutes: int = Field(30, ge=1)
 ```
 
@@ -105,7 +105,7 @@ class Settings(BaseSettings):
 - `Decimal(0.1)` замість `Decimal("0.1")`
 - `field_validator` для правила з кількох полів
 - ЄДРПОУ як число з Excel
-- BOM у CSV → `encoding="utf-8-sig"`
+- BOM у CSV псує назву першої колонки → `encoding="utf-8-sig"`
 
 ---
 

@@ -73,8 +73,11 @@ async def issue_token(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> Token:
     # Demo user from environment. Real users and password hashing come with the database.
-    valid_user = hmac.compare_digest(form.username, settings.demo_username)
-    valid_password = hmac.compare_digest(form.password, settings.demo_password.get_secret_value())
+    # Compare bytes: compare_digest raises TypeError for non-ASCII strings such as "аналітик".
+    valid_user = hmac.compare_digest(form.username.encode(), settings.demo_username.encode())
+    valid_password = hmac.compare_digest(
+        form.password.encode(), settings.demo_password.get_secret_value().encode()
+    )
     if not (valid_user and valid_password):
         raise _unauthorized("Incorrect username or password")
     token = create_access_token(form.username, settings)

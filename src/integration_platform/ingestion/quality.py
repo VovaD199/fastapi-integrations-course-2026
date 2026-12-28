@@ -10,6 +10,7 @@ from enum import StrEnum
 from pydantic import BaseModel
 
 from integration_platform.contracts import Invoice, VatRate
+from integration_platform.ingestion.raw import ErpPurchaseOrderRaw, RawModel, VchasnoDocumentRaw
 
 MAX_DOCUMENT_AGE = timedelta(days=1095)  # 3 years: the usual limit for tax audits
 
@@ -23,6 +24,21 @@ class QualityIssue(BaseModel):
     code: str
     message: str
     severity: Severity = Severity.WARNING
+
+
+def check_source_state(raw: RawModel) -> list[QualityIssue]:
+    """Return issues about the state of the document in its source, e.g. deleted in 1С."""
+    issues: list[QualityIssue] = []
+    if isinstance(raw, ErpPurchaseOrderRaw):
+        if raw.deletion_mark:
+            issues.append(
+                QualityIssue(code="deleted_in_source", message="Marked for deletion in 1С")
+            )
+        if not raw.posted:
+            issues.append(QualityIssue(code="not_posted", message="Not posted in 1С"))
+    if isinstance(raw, VchasnoDocumentRaw) and raw.status == "rejected":
+        issues.append(QualityIssue(code="rejected_in_source", message="Rejected in «Вчасно»"))
+    return issues
 
 
 def check_invoice(

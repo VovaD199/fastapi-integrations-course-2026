@@ -14,7 +14,12 @@ from fastapi import APIRouter, FastAPI, Request
 from pydantic import BaseModel
 
 from integration_platform import __version__
-from integration_platform.core import auth_router, get_settings, register_error_handlers
+from integration_platform.core import (
+    ErrorResponse,
+    auth_router,
+    get_settings,
+    register_error_handlers,
+)
 from integration_platform.documents import router as documents_router
 from integration_platform.ingestion import router as sync_router
 
@@ -46,7 +51,8 @@ def create_app() -> FastAPI:
     async def health(request: Request) -> Health:
         return Health(status="ok", version=__version__, started_at=request.app.state.started_at)
 
-    api_v1 = APIRouter(prefix="/api/v1")
+    # Without this OpenAPI would promise FastAPI's own 422 format instead of ours.
+    api_v1 = APIRouter(prefix="/api/v1", responses={422: {"model": ErrorResponse}})
     api_v1.include_router(auth_router)
     api_v1.include_router(documents_router)
     api_v1.include_router(sync_router)

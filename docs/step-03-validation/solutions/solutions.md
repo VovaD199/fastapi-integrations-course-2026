@@ -149,6 +149,7 @@ from integration_platform.contracts import (
     InvoiceLine,
     SourceSystem,
     parse_amount,
+    parse_money,
     round_money,
 )
 from integration_platform.ingestion.raw import RawModel
@@ -194,7 +195,7 @@ def parse_medoc_xml(content: bytes) -> dict:
 def invoice_from_medoc(raw: MedocTaxInvoiceRaw) -> Invoice:
     lines = []
     for line in raw.lines:
-        amount = parse_amount(line.amount)
+        amount = parse_money(line.amount)
         vat = round_money(amount * Decimal(line.vat_rate) / 100)
         lines.append(
             InvoiceLine(

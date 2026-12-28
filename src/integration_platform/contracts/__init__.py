@@ -21,11 +21,15 @@ from integration_platform.contracts.types import (
     Ipn,
     Money,
     Quantity,
+    TaxId,
     UaDate,
     UaIban,
+    UnitPrice,
     VatRate,
     parse_amount,
+    parse_money,
     round_money,
+    round_price,
 )
 
 __all__ = [
@@ -43,9 +47,13 @@ __all__ = [
     "Quantity",
     "SourceSystem",
     "StockMovement",
+    "TaxId",
     "UaDate",
     "UaIban",
+    "UnitPrice",
     "VatRate",
     "parse_amount",
+    "parse_money",
     "round_money",
+    "round_price",
 ]

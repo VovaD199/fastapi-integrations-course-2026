@@ -13,7 +13,7 @@
 <details>
 <summary>Підказка</summary>
 
-Можна через вебконсоль або через `mc`, який є всередині контейнера: `docker compose exec minio mc alias set local http://localhost:9000 <user> <password>`.
+Можна через вебконсоль або через `mc`, який є всередині контейнера: `docker compose exec minio mc alias set local http://localhost:9000 <user> <password>`, логін і пароль візьміть зі свого `.env`. `local` тут — назва підключення до MinIO, тому бакет створюється як `mc mb local/originals`. Без `local/` команда теж скаже «successfully», але зробить звичайну папку всередині контейнера, і вона зникне після `docker compose down`. Після перезапуску контейнера `alias set` потрібно виконати ще раз.
 </details>
 
 ### Вправа 2. Окрема схема для модуля
@@ -56,14 +56,26 @@ def add_line(line, lines=[]):
 
 ### Вправа 4. Порушення меж модулів
 
-У `src/integration_platform/agent/` створіть `tools.py` з рядком `from integration_platform.contracts.models import Invoice` і запустіть `uv run pytest`. Потім виправте архітектуру так, щоб тест проходив: `Invoice` має бути доступний через публічний інтерфейс `contracts`.
+AI-агент порівнюватиме суми двох документів і має знати допуск в одну копійку. Він уже є в коді: константа `TOLERANCE` у `contracts/models.py`. Створіть `src/integration_platform/agent/tools.py`:
+
+```python
+from decimal import Decimal
+
+from integration_platform.contracts.models import TOLERANCE
+
+
+def same_amount(first: Decimal, second: Decimal) -> bool:
+    return abs(first - second) <= TOLERANCE
+```
+
+Запустіть `uv run pytest`. Потім виправте архітектуру так, щоб тест проходив: `TOLERANCE` має бути доступна через публічний інтерфейс `contracts`. Файл `contracts/models.py` не змінюйте: моделі в ньому розберемо на кроці 3.
 
 **Очікуваний результат:** `tests/test_project_structure.py::test_modules_use_only_public_interfaces[agent]` спершу падає з поясненням, після виправлення проходить.
 
 <details>
 <summary>Підказка</summary>
 
-Створіть `contracts/models.py` з порожнім класом `Invoice`, експортуйте його в `contracts/__init__.py` через `__all__` і змініть імпорт в `agent/tools.py`.
+Подивіться, як `contracts/__init__.py` експортує `Invoice`: імпорт на початку файла і назва в `__all__`. Зробіть так само для `TOLERANCE` і змініть імпорт в `agent/tools.py`.
 </details>
 
 ### Вправа 5. Власний хук: без `print` у коді платформи

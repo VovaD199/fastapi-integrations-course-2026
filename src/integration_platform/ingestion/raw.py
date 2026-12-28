@@ -7,9 +7,10 @@ add fields all the time, and that must not break the platform.
 
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 RawNumber = Decimal | int | float | str
+Kopecks = StrictInt  # strict: a string "1200.00" is hryvnias and must not become 12.00
 
 
 class RawModel(BaseModel):
@@ -65,10 +66,10 @@ class VchasnoItemRaw(RawModel):
     name: str
     unit: str = "шт"
     qty: RawNumber
-    price: int  # kopecks
+    price: Kopecks
     vat_rate: str
-    sum: int  # kopecks, without VAT
-    vat: int  # kopecks
+    sum: Kopecks  # without VAT
+    vat: Kopecks
 
 
 class VchasnoDocumentRaw(RawModel):
@@ -81,7 +82,7 @@ class VchasnoDocumentRaw(RawModel):
     owner_title: str
     recipient_edrpou: str
     recipient_title: str
-    amount: int  # kopecks, with VAT
+    amount: Kopecks  # with VAT
     currency: str = "UAH"
     order_ref: str | None = None
     items: list[VchasnoItemRaw]

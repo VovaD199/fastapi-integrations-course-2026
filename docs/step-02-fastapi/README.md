@@ -4,7 +4,7 @@
 
 На кроці 2·0 ми були клієнтом чужого API. Тепер пишемо власний: сервіс, через який решта платформи (аналітика, AI-агент, згодом інші сервіси) отримуватиме документи і запускатиме синхронізації джерел.
 
-**Результат:** застосунок FastAPI з ендпоінтами `/health`, `/api/v1/documents`, `/api/v1/documents/{id}` і `/api/v1/sync/{source}` на заглушках, з **єдиним форматом відповідей і помилок** та **JWT-авторизацією** (журнал рішень, п. 16).
+**Результат:** застосунок FastAPI з ендпоінтами `/health`, `/api/v1/documents`, `/api/v1/documents/{id}` і `/api/v1/sync/{source}` на заглушках, з **єдиним форматом відповідей і помилок** та **JWT-авторизацією**.
 
 ## Де ми в архітектурі
 
@@ -134,7 +134,7 @@ async def list_documents(user: CurrentUser, ...) -> DocumentList: ...
 | Симптом | Причина | Як виправити |
 |---|---|---|
 | Сервер «завмирає» на всіх запитах | Блокуючий виклик (`time.sleep`, `requests`) в `async def` | Асинхронна бібліотека (`httpx.AsyncClient`) або звичайний `def` |
-| `KeyError: 'started_at'` у тестах | `TestClient` без `with`, lifespan не запустився | `with TestClient(app) as client:` |
+| `AttributeError: 'State' object has no attribute 'started_at'` у тестах | `TestClient` без `with`, lifespan не запустився | `with TestClient(app) as client:` |
 | 401 у Swagger, хоча логін вдався | Не натиснули **Authorize** або токен прострочений | Authorize ще раз |
 | Помилки у різному форматі | `return JSONResponse({"detail": ...})` прямо в ендпоінті | Кидати `AppError`/`NotFoundError`, формат зробить обробник |
 | Сума `1200.0` замість `"1200.00"` | Тип `float` у моделі | `Decimal` (крок 3) |

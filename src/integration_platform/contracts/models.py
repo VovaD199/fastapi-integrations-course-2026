@@ -11,12 +11,14 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from integration_platform.contracts.types import (
+    PRICE_STEP,
     Edrpou,
     Ipn,
     Money,
     Quantity,
     UaDate,
     UaIban,
+    UnitPrice,
     VatRate,
     round_money,
 )
@@ -78,9 +80,10 @@ class InvoiceLine(CanonicalModel):
     """One line of an invoice or order. All amounts are in the document currency."""
 
     name: str = Field(min_length=1)
+    item_code: str | None = None  # code in the source catalogue, for line-by-line reconciliation
     quantity: Quantity
     unit: str = "шт"
-    price: Money = Field(ge=0, description="price per unit without VAT")
+    price: UnitPrice = Field(ge=0, description="price per unit without VAT, up to 6 decimal places")
     amount: Money = Field(ge=0, description="quantity × price, without VAT")
     vat_rate: VatRate = VatRate.STANDARD
     vat: Money = Field(ge=0)
@@ -88,7 +91,8 @@ class InvoiceLine(CanonicalModel):
 
     @model_validator(mode="after")
     def amounts_add_up(self) -> Self:
-        if abs(round_money(self.quantity * self.price) - self.amount) > TOLERANCE:
+        price_error = self.quantity * PRICE_STEP / 2  # the price itself is rounded
+        if abs(round_money(self.quantity * self.price) - self.amount) > TOLERANCE + price_error:
             raise ValueError(f"line '{self.name}': quantity × price != amount")
         expected_vat = round_money(self.amount * self.vat_rate.percent / 100)
         if abs(expected_vat - self.vat) > TOLERANCE:

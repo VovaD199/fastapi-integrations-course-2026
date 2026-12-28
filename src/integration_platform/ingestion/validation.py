@@ -14,7 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from integration_platform.contracts import Invoice, PurchaseOrder, SourceSystem
 from integration_platform.ingestion.mapping import invoice_from_vchasno, purchase_order_from_erp
-from integration_platform.ingestion.quality import QualityIssue, check_invoice
+from integration_platform.ingestion.quality import QualityIssue, check_invoice, check_source_state
 from integration_platform.ingestion.raw import ErpPurchaseOrderRaw, VchasnoDocumentRaw
 
 
@@ -71,5 +71,7 @@ def validate_document(
     except (ValueError, ArithmeticError) as exc:  # e.g. unknown VAT rate or zero quantity in 1С
         issue = ValidationIssue(level="business", field="document", message=str(exc))
         return ValidationResult(outcome=Outcome.QUARANTINED, errors=[issue])
-    quality = check_invoice(document, today, registry) if isinstance(document, Invoice) else []
+    quality = check_source_state(raw)
+    if isinstance(document, Invoice):
+        quality += check_invoice(document, today, registry)
     return ValidationResult(outcome=Outcome.VALIDATED, document=document, quality=quality)

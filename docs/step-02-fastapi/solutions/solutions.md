@@ -6,7 +6,7 @@
 
 ```python
 async def list(
-    self, status: DocumentStatus | None, source: str | None, limit: int, offset: int
+    self, status: DocumentStatus | None, source: SourceSystem | None, limit: int, offset: int
 ) -> tuple[list[DocumentOut], int]:
     rows = [
         d
@@ -24,7 +24,7 @@ async def list_documents(
     user: CurrentUser,
     repo: Repository,
     status: DocumentStatus | None = None,
-    source: str | None = None,
+    source: SourceSystem | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> DocumentList:
@@ -44,7 +44,7 @@ def test_filter_by_source(client, auth_headers):
     assert client.get("/api/v1/documents", params=params, headers=auth_headers).json()["total"] == 0
 ```
 
-Про тип: `Source` живе в `ingestion`, а `documents` не повинен лізти в `ingestion.schemas`. Тут ми взяли `str`. Правильне місце для спільного переліку джерел — пакет `contracts`, і саме туди він переїде на кроці 3.
+Про тип: перелік джерел спільний для всіх модулів, тому він лежить у `contracts`. В обох файлах додайте `from integration_platform.contracts import SourceSystem`. Зі `str` запит `?source=vchasnoo` мовчки повернув би порожній список, а `SourceSystem` дає 422 з переліком дозволених значень.
 
 ## Вправа 2
 

@@ -13,7 +13,7 @@
 <details>
 <summary>Підказка</summary>
 
-Додайте параметр до ендпоінта і до `InMemoryDocumentRepository.list`. Подумайте, чи варто взяти тип `Source` з модуля `ingestion` і як це зробити, не порушивши правило меж.
+Додайте параметр до ендпоінта і до `InMemoryDocumentRepository.list`. Для типу візьміть `SourceSystem` з `contracts`: тоді невідоме джерело дасть 422, а не порожній список.
 </details>
 
 ### Вправа 2. Хто я?

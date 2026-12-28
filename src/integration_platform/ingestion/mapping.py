@@ -17,7 +17,8 @@ from integration_platform.contracts import (
     StockMovement,
     VatRate,
     parse_amount,
-    round_money,
+    parse_money,
+    round_price,
 )
 from integration_platform.ingestion.raw import (
     ErpCounterpartyRaw,
@@ -57,17 +58,18 @@ def counterparty_from_erp(raw: ErpCounterpartyRaw, ref_key: str | None = None) -
 def purchase_order_from_erp(raw: ErpPurchaseOrderRaw) -> PurchaseOrder:
     lines = []
     for line in raw.lines:
-        amount = parse_amount(line.amount)
-        vat = parse_amount(line.vat)
+        amount = parse_money(line.amount)
+        vat = parse_money(line.vat)
         if raw.prices_include_vat:  # 1С can keep prices with VAT: take VAT out
             amount -= vat
         quantity = parse_amount(line.quantity)
         lines.append(
             InvoiceLine(
                 name=line.nomenclature.description,
+                item_code=line.nomenclature.code,
                 quantity=quantity,
                 unit=line.unit,
-                price=round_money(amount / quantity),
+                price=round_price(amount / quantity),
                 amount=amount,
                 vat_rate=VatRate(line.vat_rate),
                 vat=vat,
@@ -85,7 +87,7 @@ def purchase_order_from_erp(raw: ErpPurchaseOrderRaw) -> PurchaseOrder:
             "lines": lines,
             "amount": amount,
             "vat": vat,
-            "total": parse_amount(raw.total),
+            "total": parse_money(raw.total),
             "ref": ExternalRef(source_system=SourceSystem.ERP_1C, external_id=raw.ref_key),
         }
     )
