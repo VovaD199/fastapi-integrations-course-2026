@@ -1,10 +1,11 @@
-"""Response models of the documents API. Full canonical models come in step 3."""
+"""Response models of the documents API. Field types come from the shared contracts."""
 
 from datetime import date
-from decimal import Decimal
 from enum import StrEnum
 
 from pydantic import BaseModel
+
+from integration_platform.contracts import Edrpou, Money
 
 
 class DocumentStatus(StrEnum):
@@ -18,8 +19,8 @@ class DocumentOut(BaseModel):
     source: str
     number: str
     doc_date: date
-    counterparty_edrpou: str
-    total: Decimal
+    counterparty_edrpou: Edrpou
+    total: Money
     status: DocumentStatus
 
 

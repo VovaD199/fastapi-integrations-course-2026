@@ -1,29 +1,37 @@
-"""Application settings read from environment variables.
+"""Application settings: environment variables and `.env`, validated by pydantic-settings."""
 
-Step 2 keeps this deliberately simple (os.environ). In step 3 it becomes a
-pydantic-settings model with validation.
-"""
+from functools import lru_cache
+from typing import Literal
 
-import os
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class Settings:
-    app_name: str
-    jwt_secret_key: str
-    jwt_algorithm: str
-    access_token_expire_minutes: int
-    demo_username: str
-    demo_password: str
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-def get_settings() -> Settings:
-    return Settings(
-        app_name=os.environ.get("APP_NAME", "integration_platform"),
-        jwt_secret_key=os.environ.get("JWT_SECRET_KEY", "dev-only-change-me-32-bytes-minimum!"),
-        jwt_algorithm="HS256",
-        access_token_expire_minutes=int(os.environ.get("ACCESS_TOKEN_EXPIRE_MINUTES", "30")),
-        demo_username=os.environ.get("DEMO_USERNAME", "analyst"),
-        demo_password=os.environ.get("DEMO_PASSWORD", "analyst-dev-password"),
+class Settings(BaseSettings):
+    """Every field is read from the environment variable of the same name (case-insensitive).
+
+    A missing required variable or a wrong value stops the application at start-up, not on the
+    first request that needs it.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", frozen=True
     )
+
+    app_name: str = "integration_platform"
+    environment: Literal["dev", "test", "prod"] = "dev"
+
+    jwt_secret_key: SecretStr = Field(
+        default=SecretStr("dev-only-change-me-32-bytes-minimum!"), min_length=32
+    )
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    access_token_expire_minutes: int = Field(default=30, ge=1, le=24 * 60)
+
+    demo_username: str = "analyst"
+    demo_password: SecretStr = SecretStr("analyst-dev-password")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Read settings once per process. Tests call ``get_settings.cache_clear()`` after changes."""
+    return Settings()

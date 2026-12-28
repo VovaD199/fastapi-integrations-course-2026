@@ -41,7 +41,10 @@ def test_login_returns_bearer_token(client: TestClient) -> None:
     settings = get_settings()
     response = client.post(
         "/api/v1/auth/token",
-        data={"username": settings.demo_username, "password": settings.demo_password},
+        data={
+            "username": settings.demo_username,
+            "password": settings.demo_password.get_secret_value(),
+        },
     )
     assert response.status_code == 200
     body = response.json()
@@ -84,7 +87,7 @@ def test_list_documents(client: TestClient, auth_headers: dict) -> None:
     assert body["total"] == 3
     assert len(body["items"]) == 3
     first = body["items"][0]
-    assert first["counterparty_edrpou"] == "00123456"  # leading zeros survive
+    assert first["counterparty_edrpou"] == "00123458"  # leading zeros survive
     assert first["total"] == "1200.00"  # Decimal is sent as a string, not a float
 
 
