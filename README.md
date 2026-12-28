@@ -18,6 +18,10 @@ docker compose up -d --wait    # PostgreSQL, Redis, MinIO
 uv run pytest                  # усі тести мають пройти
 ```
 
+## Архітектура
+
+Інтерактивна карта: [docs/architecture/index.html](docs/architecture/index.html). Завантажте файл і відкрийте в браузері: клік по блоку показує, на якому кроці його будуємо, а повзунок перемикає моноліт (кроки 1–11) і сервіси (кроки 12–13).
+
 ## Структура
 
 ```
@@ -27,7 +31,9 @@ src/integration_platform/
   documents/    # API документів (кроки 2, 6)
   agent/        # AI-агент (крок 13)
   contracts/    # спільні канонічні моделі й події (крок 3)
+scripts/                # навчальні скрипти поза пакетом (крок 2·0)
 tests/
+docs/architecture/      # інтерактивна карта архітектури
 docs/step-XX-<назва>/   # матеріали кроків: README, вправи, розв'язки, квіз
 ```
 
@@ -38,6 +44,7 @@ docs/step-XX-<назва>/   # матеріали кроків: README, впра
 | Крок | Тема | Матеріали |
 |---|---|---|
 | 1 | Середовище розробки | [docs/step-01-environment](docs/step-01-environment/README.md) |
+| 2·0 | Практика HTTP-клієнта: курси НБУ → pandas | [docs/step-02-0-http-client](docs/step-02-0-http-client/README.md) |
 | 2 | API-сервіси (FastAPI) | з'явиться |
 | 3–13 | Pydantic, тести, конектори, БД, MinIO, ARQ, моніторинг, аналітика, CI, сервіси, AI-агенти | з'являться |
 
