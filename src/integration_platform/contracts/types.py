@@ -14,6 +14,8 @@ from pydantic import BeforeValidator, PlainSerializer
 
 _SPACES = re.compile(r"[\s\u00a0\u202f']")  # spaces, no-break spaces, apostrophe separators
 CENT = Decimal("0.01")
+PRICE_STEP = Decimal("0.000001")
+MAX_AMOUNT = Decimal(10) ** 15
 
 
 # --- Identification codes ------------------------------------------------------------------
@@ -76,6 +78,9 @@ Edrpou = Annotated[str, BeforeValidator(_validate_edrpou)]
 Ipn = Annotated[str, BeforeValidator(_validate_ipn)]
 """Individual tax number (РНОКПП): 10 digits, check digit verified."""
 
+TaxId = Edrpou | Ipn
+"""Code of any counterparty: ЄДРПОУ of a company or РНОКПП of a sole proprietor (ФОП)."""
+
 UaIban = Annotated[str, BeforeValidator(_validate_iban)]
 """Ukrainian IBAN: spaces removed, upper case, mod-97 checksum verified."""
 
@@ -104,13 +109,28 @@ def parse_amount(value: Any) -> Decimal:
         raise ValueError(f"not an amount: {value!r}") from None
 
 
-def _validate_money(value: Any) -> Decimal:
+def parse_money(value: Any) -> Decimal:
+    """Parse a sum of money: like ``parse_amount``, but exactly 2 decimal places."""
+    if isinstance(value, str) and re.search(r"[.,]\d{3,}$", _SPACES.sub("", value)):
+        # '1,000' is a thousand in one export and 1.00 in another: never guess
+        raise ValueError("ambiguous amount: more than 2 decimal places")
     amount = parse_amount(value)
     if not amount.is_finite():
         raise ValueError("amount must be finite")
+    if abs(amount) >= MAX_AMOUNT:
+        raise ValueError("amount is too large")
     if amount != amount.quantize(CENT):
         raise ValueError("amount has more than 2 decimal places")
     return amount.quantize(CENT)
+
+
+def _validate_unit_price(value: Any) -> Decimal:
+    price = parse_amount(value)
+    if not price.is_finite() or abs(price) >= MAX_AMOUNT:
+        raise ValueError("price must be finite and not too large")
+    if price != price.quantize(PRICE_STEP):
+        raise ValueError("price has more than 6 decimal places")
+    return price
 
 
 def _validate_quantity(value: Any) -> Decimal:
@@ -122,10 +142,17 @@ def _validate_quantity(value: Any) -> Decimal:
 
 Money = Annotated[
     Decimal,
-    BeforeValidator(_validate_money),
+    BeforeValidator(parse_money),
     PlainSerializer(lambda v: f"{v:.2f}", return_type=str, when_used="json"),
 ]
 """Amount in UAH or another currency: Decimal with exactly 2 decimal places, JSON as string."""
+
+UnitPrice = Annotated[
+    Decimal,
+    BeforeValidator(_validate_unit_price),
+    PlainSerializer(lambda v: f"{v:f}", return_type=str, when_used="json"),
+]
+"""Price per unit: up to 6 decimal places. Taking VAT out of a price gives 83.333333, not 83.33."""
 
 Quantity = Annotated[
     Decimal,
@@ -140,12 +167,19 @@ def round_money(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
+def round_price(value: Decimal) -> Decimal:
+    """Round a price per unit to 6 decimal places, so that quantity × price still adds up."""
+    return value.quantize(PRICE_STEP, rounding=ROUND_HALF_UP)
+
+
 # --- Dates ---------------------------------------------------------------------------------
 
-_DATE_FORMATS = ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y", "%Y%m%d", "%d%m%Y", "%d.%m.%y")
+_DATE_FORMATS = ("%d.%m.%Y", "%Y-%m-%d", "%d/%m/%Y", "%d.%m.%y")
+_SOLID_DATE_FORMATS = ("%Y%m%d", "%d%m%Y")  # only for exactly 8 digits
+_YEARS = range(1990, 2101)
 
 
-def _validate_date(value: Any) -> date:
+def _parse_date(value: Any) -> date:
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
@@ -155,12 +189,21 @@ def _validate_date(value: Any) -> date:
     text = value.strip()
     if "T" in text:  # ISO datetime from OData or ЕДО: '2026-11-20T00:00:00' or with offset
         return datetime.fromisoformat(text).date()
-    for fmt in _DATE_FORMATS:
+    # '1122026' lost its leading zero in Excel: strptime would read it as the year 1122
+    formats = _SOLID_DATE_FORMATS if re.fullmatch(r"[0-9]{8}", text) else _DATE_FORMATS
+    for fmt in formats:
         try:
             return datetime.strptime(text, fmt).date()
         except ValueError:
             continue
     raise ValueError(f"unknown date format: {value!r}")
+
+
+def _validate_date(value: Any) -> date:
+    parsed = _parse_date(value)
+    if parsed.year not in _YEARS:
+        raise ValueError(f"year {parsed.year} is out of range")
+    return parsed
 
 
 UaDate = Annotated[date, BeforeValidator(_validate_date)]

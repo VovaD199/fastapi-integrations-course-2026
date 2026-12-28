@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from tests.conftest import load_json
 
-from integration_platform.contracts import MovementType, SourceSystem
+from integration_platform.contracts import MovementType, SourceSystem, round_money
 from integration_platform.ingestion import (
     ErpCounterpartyRaw,
     Outcome,
@@ -36,6 +36,47 @@ def test_erp_prices_with_vat_are_converted() -> None:
     order = validate_document(SourceSystem.ERP_1C, ORDERS[0], TODAY).document
     first = order.lines[0]
     assert (first.price, first.amount, first.vat) == (Decimal("85.00"), Decimal("850.00"), 170)
+    assert first.item_code == "00-00000123"
+
+
+@pytest.mark.parametrize("price", ["100", "99.99", "0.07"])
+def test_erp_prices_with_vat_add_up_for_any_quantity(price: str) -> None:
+    """7 × 100 with VAT is 583.33 without VAT: the price 83.333333 must keep its decimals."""
+    for quantity in [*range(1, 101), 1_000_000]:
+        order = copy.deepcopy(ORDERS[0])
+        total = Decimal(price) * quantity
+        vat = round_money(total / 6)
+        order["Товари"] = order["Товари"][:1]
+        order["Товари"][0] |= {"Кількість": quantity, "Сума": str(total), "СумаПДВ": str(vat)}
+        order["СумаДокументу"] = str(total)
+        result = validate_document(SourceSystem.ERP_1C, order, TODAY)
+        assert result.outcome is Outcome.VALIDATED, (quantity, result.errors)
+
+
+def test_erp_ambiguous_amount_goes_to_quarantine() -> None:
+    order = copy.deepcopy(ORDERS[0])
+    order["СумаДокументу"] = "1,200"
+    result = validate_document(SourceSystem.ERP_1C, order, TODAY)
+    assert result.outcome is Outcome.QUARANTINED
+    assert "ambiguous" in result.errors[0].message
+
+
+@pytest.mark.parametrize("amount", ["1200.00", "120000", 1200.0])
+def test_vchasno_amount_must_be_integer_kopecks(amount: str | float) -> None:
+    doc = copy.deepcopy(VCHASNO[0]) | {"amount": amount}
+    result = validate_document(SourceSystem.VCHASNO, doc, TODAY)
+    assert result.outcome is Outcome.QUARANTINED
+    assert (result.errors[0].level, result.errors[0].field) == ("schema", "amount")
+
+
+def test_state_in_source_gives_warnings() -> None:
+    order = copy.deepcopy(ORDERS[0]) | {"DeletionMark": True, "Posted": False}
+    result = validate_document(SourceSystem.ERP_1C, order, TODAY)
+    assert result.outcome is Outcome.VALIDATED
+    assert [i.code for i in result.quality] == ["deleted_in_source", "not_posted"]
+    doc = copy.deepcopy(VCHASNO[0]) | {"status": "rejected"}
+    result = validate_document(SourceSystem.VCHASNO, doc, TODAY, REGISTRY)
+    assert [i.code for i in result.quality] == ["rejected_in_source"]
 
 
 def test_vchasno_kopecks_and_sole_proprietor() -> None:

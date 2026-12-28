@@ -31,6 +31,9 @@
     {"input": "-150,00", "valid": true, "expected": "-150.00", "note": "credit note: sign is allowed by the type"},
     {"input": "1,234.56", "valid": false, "note": "US format: ambiguous"},
     {"input": "12,345", "valid": false, "note": "3 decimals"},
+    {"input": "1,000", "valid": false, "note": "one or a thousand: ambiguous"},
+    {"input": "12,300", "valid": false, "note": "zeros at the end do not make it safe"},
+    {"input": "1e30", "valid": false, "note": "too large to be a real amount"},
     {"input": "сто", "valid": false, "note": "text"},
     {"input": "NaN", "valid": false, "note": "not a finite number"}
   ],
@@ -41,6 +44,8 @@
     {"input": "01122026", "valid": true, "expected": "2026-12-01", "note": "M.E.Doc HFILL"},
     {"input": "24/11/2026", "valid": true, "expected": "2026-11-24", "note": "slash"},
     {"input": "31.11.2026", "valid": false, "note": "no such day"},
+    {"input": "1122026", "valid": false, "note": "Excel dropped the leading zero"},
+    {"input": "0026-11-24", "valid": false, "note": "year out of range"},
     {"input": "11/24/2026", "valid": false, "note": "US order"},
     {"input": "вчора", "valid": false, "note": "text"}
   ],

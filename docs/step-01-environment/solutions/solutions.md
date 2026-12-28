@@ -35,25 +35,32 @@ def add_line(line: str, lines: list[str] | None = None) -> list[str]:
 
 ## Вправа 4
 
-`src/integration_platform/contracts/models.py`:
+У `src/integration_platform/contracts/__init__.py` допишіть `TOLERANCE` у два місця, решту файла не змінюйте:
 
 ```python
-class Invoice:
-    """Placeholder, the real model comes in step 3."""
-```
+from integration_platform.contracts.models import (
+    TOLERANCE,
+    Counterparty,
+    # ... решта імен без змін
+)
 
-`src/integration_platform/contracts/__init__.py`:
-
-```python
-from integration_platform.contracts.models import Invoice
-
-__all__ = ["Invoice"]
+__all__ = [
+    "TOLERANCE",
+    "Counterparty",
+    # ... решта імен без змін
+]
 ```
 
 `src/integration_platform/agent/tools.py`:
 
 ```python
-from integration_platform.contracts import Invoice
+from decimal import Decimal
+
+from integration_platform.contracts import TOLERANCE
+
+
+def same_amount(first: Decimal, second: Decimal) -> bool:
+    return abs(first - second) <= TOLERANCE
 ```
 
 Модуль `contracts` імпортує власний внутрішній файл, і це дозволено. Заборонено лише іншим модулям лізти всередину `contracts`.

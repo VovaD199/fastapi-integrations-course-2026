@@ -5,7 +5,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-from integration_platform.contracts import Edrpou, Money
+from integration_platform.contracts import Money, SourceSystem, TaxId
 
 
 class DocumentStatus(StrEnum):
@@ -16,10 +16,10 @@ class DocumentStatus(StrEnum):
 
 class DocumentOut(BaseModel):
     id: int
-    source: str
+    source: SourceSystem
     number: str
     doc_date: date
-    counterparty_edrpou: Edrpou
+    counterparty_tax_id: TaxId  # ЄДРПОУ, or РНОКПП of a ФОП
     total: Money
     status: DocumentStatus
 
