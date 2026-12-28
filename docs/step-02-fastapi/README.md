@@ -129,6 +129,33 @@ async def list_documents(user: CurrentUser, ...) -> DocumentList: ...
 
 7. **Тести.** `uv run pytest tests/test_api.py -v`. `TestClient` у `with` запускає lifespan, а фікстура `auth_headers` у `tests/conftest.py` створює валідний токен без логіну.
 
+## Стартова версія: напишіть ключовий код самі
+
+У `main` лежить готовий код кроку. Щоб написати головні функції самостійно, створіть свою гілку і приберіть їх тіла:
+
+```bash
+git switch -c step-02-my
+uv run python -m scripts.start_step 2
+```
+
+Сигнатури, декоратори й решта коду лишаються, а в кожній функції з'явиться `TODO` із завданням. Тести зараз падають, і це очікувано: ваша мета зробити їх зеленими.
+
+| Порядок | Функція | Файл |
+|---|---|---|
+| 1 | `create_access_token` | `core/security.py` |
+| 2 | `issue_token` | `core/security.py` |
+| 3 | `get_current_user` | `core/security.py` |
+| 4 | `register_error_handlers` | `core/errors.py` |
+| 5 | `list_documents`, `get_document` | `documents/router.py` |
+
+```bash
+uv run pytest tests/test_api.py
+```
+
+Почніть із `create_access_token`: без нього частина тестів не запуститься взагалі (`ERROR`, а не `FAILED`). Вправи кроку робіть після цього.
+
+Коли закінчите, порівняйте свій код з еталоном: `git diff main -- src/`. Підглянути один файл: `git show main:src/integration_platform/<шлях>`. Почати спочатку: `git restore src/` (незбережені зміни в `src/` зникнуть). Комітьте, коли функції вже написані, щоб лінтер не заважав.
+
 ## Типові помилки
 
 | Симптом | Причина | Як виправити |

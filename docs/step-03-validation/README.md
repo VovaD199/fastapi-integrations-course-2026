@@ -199,6 +199,32 @@ class Settings(BaseSettings):
 
    `test_types.py` читає `testdata/dirty/cases.json` і створює тест на кожне «брудне» значення. Щоб додати кейс, достатньо дописати рядок у JSON.
 
+## Стартова версія: напишіть ключовий код самі
+
+У `main` лежить готовий код кроку. Щоб написати головні функції самостійно, створіть свою гілку і приберіть їх тіла:
+
+```bash
+git switch -c step-03-my
+uv run python -m scripts.start_step 3
+```
+
+Сигнатури, декоратори й решта коду лишаються, а в кожній функції з'явиться `TODO` із завданням. Тести зараз падають, і це очікувано: ваша мета зробити їх зеленими.
+
+| Порядок | Функція | Файл |
+|---|---|---|
+| 1 | `parse_amount`, `round_money` | `contracts/types.py` |
+| 2 | `edrpou_check_digit`, `_validate_edrpou` | `contracts/types.py` |
+| 3 | `InvoiceLine.amounts_add_up`, `_check_totals` | `contracts/models.py` |
+| 4 | `invoice_from_vchasno` | `ingestion/mapping.py` |
+
+```bash
+uv run pytest tests/test_types.py tests/test_models.py tests/test_ingestion.py
+```
+
+Якщо тести API не запускаються з помилкою про ЄДРПОУ, перевірка коду ще має помилку: демо-документи створюються під час запуску застосунку. Вправи кроку робіть після цього.
+
+Коли закінчите, порівняйте свій код з еталоном: `git diff main -- src/`. Підглянути один файл: `git show main:src/integration_platform/<шлях>`. Почати спочатку: `git restore src/` (незбережені зміни в `src/` зникнуть). Комітьте, коли функції вже написані, щоб лінтер не заважав.
+
 ## Типові помилки
 
 | Симптом | Причина | Як виправити |
