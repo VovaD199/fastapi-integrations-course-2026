@@ -16,7 +16,7 @@ uv run pre-commit install      # хуки перед кожним комітом
 cp .env.example .env           # локальні налаштування (працює і в PowerShell)
 docker compose up -d --wait    # PostgreSQL, Redis, MinIO
 uv run pytest                  # усі тести мають пройти
-uv run --env-file .env uvicorn integration_platform.main:app --reload   # API: http://127.0.0.1:8000/docs
+uv run uvicorn integration_platform.main:app --reload   # API: http://127.0.0.1:8000/docs
 ```
 
 ## Архітектура
@@ -32,9 +32,10 @@ src/integration_platform/
   core/         # спільне: налаштування, формат помилок, JWT (крок 2)
   documents/    # API документів (кроки 2, 6)
   agent/        # AI-агент (крок 13)
-  contracts/    # спільні канонічні моделі й події (крок 3)
+  contracts/    # спільні типи (ЄДРПОУ, IBAN, Money), канонічні моделі й події (крок 3)
 scripts/                # навчальні скрипти поза пакетом (крок 2·0)
 tests/
+testdata/               # спільні синтетичні дані: 1С, «Вчасно», M.E.Doc, Excel, YouControl
 docs/architecture/      # інтерактивна карта архітектури
 docs/step-XX-<назва>/   # матеріали кроків: README, вправи, розв'язки, квіз
 ```
@@ -48,7 +49,8 @@ docs/step-XX-<назва>/   # матеріали кроків: README, впра
 | 1 | Середовище розробки | [docs/step-01-environment](docs/step-01-environment/README.md) |
 | 2·0 | Практика HTTP-клієнта: курси НБУ → pandas | [docs/step-02-0-http-client](docs/step-02-0-http-client/README.md) |
 | 2 | API-сервіси (FastAPI), JWT | [docs/step-02-fastapi](docs/step-02-fastapi/README.md) |
-| 3–13 | Pydantic, тести, конектори, БД, MinIO, ARQ, моніторинг, аналітика, CI, сервіси, AI-агенти | з'являться |
+| 3 | Валідація та моделі (Pydantic) | [docs/step-03-validation](docs/step-03-validation/README.md) |
+| 4–13 | Тести, конектори, БД, MinIO, ARQ, моніторинг, аналітика, CI, сервіси, AI-агенти | з'являться |
 
 ## Ліцензія
 

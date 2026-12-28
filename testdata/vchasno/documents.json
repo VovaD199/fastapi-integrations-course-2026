@@ -1,0 +1,39 @@
+{
+  "documents": [
+    {
+      "id": "vch-0b6f9a3c-2c41-4b1e-9d7e-5a1f00000125",
+      "number": "РН-000125",
+      "date_document": "24.11.2026",
+      "category": "invoice",
+      "status": "signed_by_owner",
+      "owner_edrpou": "00123458",
+      "owner_title": "ТОВ «Приклад Постач»",
+      "recipient_edrpou": "41234569",
+      "recipient_title": "ТОВ «Інтеграція Плюс»",
+      "amount": 120000,
+      "currency": "UAH",
+      "order_ref": "ЗП-0042",
+      "items": [
+        {"name": "Фільтр масляний", "unit": "шт", "qty": "10", "price": 8500, "vat_rate": "20%", "sum": 85000, "vat": 17000},
+        {"name": "Ремінь ГРМ", "unit": "шт", "qty": "1", "price": 15000, "vat_rate": "20%", "sum": 15000, "vat": 3000}
+      ]
+    },
+    {
+      "id": "vch-0b6f9a3c-2c41-4b1e-9d7e-5a1f00000131",
+      "number": "РН-000131",
+      "date_document": "02.12.2026",
+      "category": "invoice",
+      "status": "sent",
+      "owner_edrpou": "3124567896",
+      "owner_title": "ФОП Петренко Олена Іванівна",
+      "recipient_edrpou": "41234569",
+      "recipient_title": "ТОВ «Інтеграція Плюс»",
+      "amount": 450000,
+      "currency": "UAH",
+      "order_ref": null,
+      "items": [
+        {"name": "Консультаційні послуги", "unit": "год", "qty": "15", "price": 30000, "vat_rate": "без ПДВ", "sum": 450000, "vat": 0}
+      ]
+    }
+  ]
+}

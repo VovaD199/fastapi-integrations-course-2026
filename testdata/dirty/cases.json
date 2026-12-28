@@ -1,0 +1,54 @@
+{
+  "_about": "Dirty values seen in Ukrainian accounting exports. 'valid' says whether the platform must accept the value; 'expected' is the cleaned value.",
+  "edrpou": [
+    {"input": "00123458", "valid": true, "expected": "00123458", "note": "leading zeros kept"},
+    {"input": " 0012 3458 ", "valid": true, "expected": "00123458", "note": "spaces from Excel"},
+    {"input": "31234562", "valid": true, "expected": "31234562", "note": "code in 30–60 mln range uses other weights"},
+    {"input": 123458, "valid": false, "note": "number from Excel: zeros already lost"},
+    {"input": "123458", "valid": false, "note": "6 digits"},
+    {"input": "00123456", "valid": false, "note": "wrong check digit"},
+    {"input": "0012345O", "valid": false, "note": "Latin O instead of zero"},
+    {"input": "", "valid": false, "note": "empty field in 1С"}
+  ],
+  "ipn": [
+    {"input": "3124567896", "valid": true, "expected": "3124567896", "note": "РНОКПП of ФОП"},
+    {"input": "3124567890", "valid": false, "note": "wrong check digit"},
+    {"input": "312456789", "valid": false, "note": "9 digits"}
+  ],
+  "iban": [
+    {"input": "UA653003350000026001234567890", "valid": true, "expected": "UA653003350000026001234567890", "note": "clean"},
+    {"input": "ua65 3003 3500 0002 6001 2345 6789 0", "valid": true, "expected": "UA653003350000026001234567890", "note": "lower case and groups of 4"},
+    {"input": "UA663003350000026001234567890", "valid": false, "note": "wrong checksum"},
+    {"input": "UA65300335000002600123456789", "valid": false, "note": "28 characters"},
+    {"input": "PL61109010140000071219812874", "valid": false, "note": "not a Ukrainian IBAN"}
+  ],
+  "money": [
+    {"input": "1 234,56", "valid": true, "expected": "1234.56", "note": "space thousands, comma decimals"},
+    {"input": "1\u00a0234,56", "valid": true, "expected": "1234.56", "note": "no-break space from Excel"},
+    {"input": "1234.5", "valid": true, "expected": "1234.50", "note": "one decimal"},
+    {"input": 120.5, "valid": true, "expected": "120.50", "note": "float from JSON"},
+    {"input": 1200, "valid": true, "expected": "1200.00", "note": "integer"},
+    {"input": "-150,00", "valid": true, "expected": "-150.00", "note": "credit note: sign is allowed by the type"},
+    {"input": "1,234.56", "valid": false, "note": "US format: ambiguous"},
+    {"input": "12,345", "valid": false, "note": "3 decimals"},
+    {"input": "сто", "valid": false, "note": "text"},
+    {"input": "NaN", "valid": false, "note": "not a finite number"}
+  ],
+  "date": [
+    {"input": "24.11.2026", "valid": true, "expected": "2026-11-24", "note": "1С, Excel, Вчасно"},
+    {"input": "2026-11-24", "valid": true, "expected": "2026-11-24", "note": "ISO"},
+    {"input": "2026-11-20T00:00:00", "valid": true, "expected": "2026-11-20", "note": "1С OData"},
+    {"input": "01122026", "valid": true, "expected": "2026-12-01", "note": "M.E.Doc HFILL"},
+    {"input": "24/11/2026", "valid": true, "expected": "2026-11-24", "note": "slash"},
+    {"input": "31.11.2026", "valid": false, "note": "no such day"},
+    {"input": "11/24/2026", "valid": false, "note": "US order"},
+    {"input": "вчора", "valid": false, "note": "text"}
+  ],
+  "vat_rate": [
+    {"input": "20%", "valid": true, "expected": "20"},
+    {"input": "ПДВ20", "valid": true, "expected": "20", "note": "1С"},
+    {"input": "без ПДВ", "valid": true, "expected": "exempt"},
+    {"input": "7", "valid": true, "expected": "7"},
+    {"input": "18", "valid": false, "note": "no such rate in Ukraine"}
+  ]
+}

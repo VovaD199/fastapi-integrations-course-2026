@@ -1,6 +1,51 @@
-"""Shared contracts: canonical models and events used by all modules. Built in step 3.
+"""Shared contracts: canonical models, custom types and events used by all modules.
 
 Public interface of this module: only names listed in __all__ may be used by other modules.
+On step 12 this package becomes a library that every service installs.
 """
 
-__all__: list[str] = []
+from integration_platform.contracts.events import DocumentReceived
+from integration_platform.contracts.models import (
+    Counterparty,
+    Currency,
+    ExternalRef,
+    Invoice,
+    InvoiceLine,
+    MovementType,
+    PurchaseOrder,
+    SourceSystem,
+    StockMovement,
+)
+from integration_platform.contracts.types import (
+    Edrpou,
+    Ipn,
+    Money,
+    Quantity,
+    UaDate,
+    UaIban,
+    VatRate,
+    parse_amount,
+    round_money,
+)
+
+__all__ = [
+    "Counterparty",
+    "Currency",
+    "DocumentReceived",
+    "Edrpou",
+    "ExternalRef",
+    "Invoice",
+    "InvoiceLine",
+    "Ipn",
+    "Money",
+    "MovementType",
+    "PurchaseOrder",
+    "Quantity",
+    "SourceSystem",
+    "StockMovement",
+    "UaDate",
+    "UaIban",
+    "VatRate",
+    "parse_amount",
+    "round_money",
+]

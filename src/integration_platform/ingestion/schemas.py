@@ -1,15 +1,10 @@
-from enum import StrEnum
 from uuid import UUID
 
 from pydantic import BaseModel
 
+from integration_platform.contracts import SourceSystem
 
-class Source(StrEnum):
-    ERP_1C = "erp_1c"
-    EXCEL = "excel"
-    VCHASNO = "vchasno"
-    MEDOC = "medoc"
-    YOUCONTROL = "youcontrol"
+Source = SourceSystem  # step 2 name; the list of sources now lives in contracts
 
 
 class SyncAccepted(BaseModel):

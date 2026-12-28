@@ -31,7 +31,9 @@ def create_access_token(username: str, settings: Settings, now: datetime | None 
         "iat": issued,
         "exp": issued + timedelta(minutes=settings.access_token_expire_minutes),
     }
-    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+    return jwt.encode(
+        payload, settings.jwt_secret_key.get_secret_value(), algorithm=settings.jwt_algorithm
+    )
 
 
 def _unauthorized(message: str) -> HTTPException:
@@ -49,7 +51,7 @@ async def get_current_user(
     try:
         payload = jwt.decode(
             token,
-            settings.jwt_secret_key,
+            settings.jwt_secret_key.get_secret_value(),
             algorithms=[settings.jwt_algorithm],  # a list: never trust the alg in the token
             options={"require": ["exp", "sub"]},
         )
@@ -72,7 +74,7 @@ async def issue_token(
 ) -> Token:
     # Demo user from environment. Real users and password hashing come with the database.
     valid_user = hmac.compare_digest(form.username, settings.demo_username)
-    valid_password = hmac.compare_digest(form.password, settings.demo_password)
+    valid_password = hmac.compare_digest(form.password, settings.demo_password.get_secret_value())
     if not (valid_user and valid_password):
         raise _unauthorized("Incorrect username or password")
     token = create_access_token(form.username, settings)
