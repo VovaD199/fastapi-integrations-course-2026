@@ -16,6 +16,7 @@ uv run pre-commit install      # хуки перед кожним комітом
 cp .env.example .env           # локальні налаштування (працює і в PowerShell)
 docker compose up -d --wait    # PostgreSQL, Redis, MinIO
 uv run pytest                  # усі тести мають пройти
+uv run --env-file .env uvicorn integration_platform.main:app --reload   # API: http://127.0.0.1:8000/docs
 ```
 
 ## Архітектура
@@ -28,6 +29,7 @@ uv run pytest                  # усі тести мають пройти
 src/integration_platform/
   connectors/   # конектори до джерел (крок 5)
   ingestion/    # валідація, нормалізація, карантин (кроки 3, 8)
+  core/         # спільне: налаштування, формат помилок, JWT (крок 2)
   documents/    # API документів (кроки 2, 6)
   agent/        # AI-агент (крок 13)
   contracts/    # спільні канонічні моделі й події (крок 3)
@@ -45,7 +47,7 @@ docs/step-XX-<назва>/   # матеріали кроків: README, впра
 |---|---|---|
 | 1 | Середовище розробки | [docs/step-01-environment](docs/step-01-environment/README.md) |
 | 2·0 | Практика HTTP-клієнта: курси НБУ → pandas | [docs/step-02-0-http-client](docs/step-02-0-http-client/README.md) |
-| 2 | API-сервіси (FastAPI) | з'явиться |
+| 2 | API-сервіси (FastAPI), JWT | [docs/step-02-fastapi](docs/step-02-fastapi/README.md) |
 | 3–13 | Pydantic, тести, конектори, БД, MinIO, ARQ, моніторинг, аналітика, CI, сервіси, AI-агенти | з'являться |
 
 ## Ліцензія
