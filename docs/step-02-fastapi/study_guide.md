@@ -4,6 +4,16 @@
 
 Тому читайте по порядку: кожен розділ починається там, де попередній зайшов у глухий кут. Наприкінці ви відкриєте код `integration_platform` і впізнаєте в ньому все, що щойно побудували самі.
 
+**Після цього файлу ви зможете:**
+
+- пояснити, навіщо системі власний API і що саме він обіцяє клієнтам;
+- простежити шлях запиту й за кодом відповіді визначити, де він зупинився;
+- обрати між `async def` і `def` та обґрунтувати вибір;
+- відокремити ендпоінт від сховища й авторизації за допомогою `Depends`;
+- спроєктувати єдиний формат помилок і захистити ендпоінт токеном, розуміючи межі цього захисту.
+
+Читання займе орієнтовно пів години, а разом із запуском прикладів близько години. У розділі 6 є [повний код прикладу](#увесь-приклад-в-одному-файлі), а наприкінці [конспект на одну сторінку](#10-конспект).
+
 Приклади можна запускати. Створіть файл `data/local/archive.py` (ця папка не потрапляє в Git) і міняйте його разом із текстом:
 
 ```bash
@@ -103,6 +113,8 @@ def thread():
 
 Правило, отже, випливає з механізму, і заучувати його не треба: є `await`-бібліотека, пишемо `async def`; є лише блокуюча, пишемо `def`; блокуючий виклик в `async def` є помилкою. Помилкою підступною, бо на своєму комп'ютері з одним запитом ви її не помітите.
 
+> **Поширена хибна думка: «`async` робить код швидшим».** Він допомагає лише тоді, коли ми чекаємо на щось зовнішнє. Якщо функція п'ять секунд рахує звіт у pandas, чекати нема на кого: процесор зайнятий, і цикл подій стоїть так само, як із `time.sleep`. Довгі обчислення виносять у звичайний `def` або у фонову задачу (крок 8).
+
 Сервіс навчився чекати. Тепер подумаймо, звідки він узагалі бере документи.
 
 ## 4. Документи переїжджають
@@ -140,6 +152,8 @@ app.dependency_overrides[get_repository] = lambda: EmptyRepository()
 ```
 
 Залежність може мати власні залежності. Невдовзі ми побачимо функцію, якій потрібні токен і секретний ключ. FastAPI пройде весь ланцюжок, а якщо якась ланка скаже «ні», до ендпоінта справа не дійде. Ця властивість стане нам у пригоді в розділі 6.
+
+> **Поширена хибна думка: «`Depends` просто довший спосіб викликати функцію».** Якби ендпоінт сам викликав `get_repository()`, підставити інше сховище без зміни його коду було б незручно. З `Depends` рішення, що саме викликати, належить застосунку, а не ендпоінту. Саме тому працює підміна в тестах.
 
 Лишається питання часу життя. Об'єкт, що читає словник, можна створювати на кожен запит. Але з'єднання з базою встановлюється довго, і відкривати його щоразу марнотратно. Його варто відкрити один раз, коли сервіс стартує, і закрити, коли зупиняється, як архів відчиняють зранку й замикають увечері. Для цього є **lifespan**:
 
@@ -204,6 +218,8 @@ async def handle_not_found(request: Request, exc: NotFoundError) -> JSONResponse
 
 Останній обробник, для `Exception`, ловить усе непередбачене. Він відповідає 500 із загальним текстом і навмисно мовчить про подробиці: у тексті випадкового винятку можуть бути шматок SQL або токен. Подробиці потрібні нам у журналі, а не клієнту.
 
+> **Поширена хибна думка: «головне повернути опис помилки, а код не важливий».** Відповідь 200 із текстом «документа немає» людина зрозуміє, а програма ні: вона перевіряє код, бачить успіх і рухається далі з порожніми даними. Така помилка проявиться пізніше і в іншому місці, де знайти її причину набагато важче.
+
 Усі відповіді тепер передбачувані. Настільки, що їх отримає будь-хто, хто знає адресу. Час спитати, хто звертається.
 
 ## 6. Хто питає?
@@ -229,6 +245,8 @@ print(json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))))
 Усе читається. Отже, JWT нічого не приховує, і класти в нього пароль чи email клієнта не можна. Для чого ж тоді ключ?
 
 Замінимо в payload `analyst` на `director`, закодуємо назад і надішлемо з тим самим підписом. Сервіс відповість 401. Підпис обчислено з перших двох частин і секретного ключа, тож до зміненого тексту стара печатка не підходить, а зробити нову без ключа не вийде. Токен захищає **від підробки, а не від читання**.
+
+> **Поширена хибна думка: «JWT зашифрований, адже його неможливо прочитати».** Нечитабельним його робить base64url. Це кодування, а не шифр: воно лише записує дані символами, безпечними для адреси й заголовка, і повертається назад без жодного ключа.
 
 Лишилося перевіряти перепустку перед кожним запитом. Чи не доведеться дописувати це в кожен ендпоінт? Згадайте розділ 4: ендпоінт уміє сказати, що йому потрібно, а якщо залежність відмовить, його не викличуть. Поточний користувач є такою самою залежністю, як і сховище:
 
@@ -267,6 +285,149 @@ async def get_document(
 
 Варто чесно назвати ціну рішення. Сервіс ніде не зберігає виданих токенів, тому перевіряє їх без звернення до бази, і на кроці 12 це зможе робити шлюз на вході до всіх сервісів. Але з тієї ж причини виданий токен важко скасувати: хто його вкрав, той користується ним до завершення строку. Тому строк короткий, а в реальній роботі потрібен HTTPS. Для звичайного сайту, де важливо миттєво «розлогінити» людину, кращими були б сесії, що зберігаються на сервері.
 
+### Увесь приклад в одному файлі
+
+Вище ми показували лише те, що змінювалося. Ось увесь сервіс з імпортами, ендпоінтом входу й усіма обробниками з розділу 5. Замініть ним вміст `data/local/archive.py`.
+
+<details>
+<summary><b>Показати повний код archive.py</b></summary>
+
+```python
+"""Learning example of step 2: one document service in a single file."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+SECRET = "demo-secret-demo-secret-demo-secret!"  # demo only: real secrets live in .env
+USERS = {"analyst": "demo-password"}
+DOCUMENTS = {
+    1: {"number": "РН-000125", "tax_id": "00123458", "total": "1200.00"},
+    2: {"number": "ПН-77", "tax_id": "31234562", "total": "18540.00"},
+}
+
+
+# --- Section 4: lifespan and storage ---
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.started_at = datetime.now(UTC)
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+class MemoryRepository:
+    async def get(self, document_id: int) -> dict | None:
+        return DOCUMENTS.get(document_id)
+
+
+def get_repository() -> MemoryRepository:
+    return MemoryRepository()
+
+
+# --- Section 5: one format for all errors ---
+
+
+class NotFoundError(Exception):
+    def __init__(self, message: str) -> None:
+        self.message = message
+
+
+def error_response(
+    status: int, code: str, message: str, details: list | None = None, headers: dict | None = None
+) -> JSONResponse:
+    error = {"code": code, "message": message, "details": details or []}
+    return JSONResponse(status_code=status, content={"error": error}, headers=headers)
+
+
+@app.exception_handler(NotFoundError)
+async def handle_not_found(request: Request, exc: NotFoundError) -> JSONResponse:
+    return error_response(404, "not_found", exc.message)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def handle_http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    code = {401: "unauthorized", 404: "not_found"}.get(exc.status_code, "http_error")
+    return error_response(exc.status_code, code, str(exc.detail), headers=exc.headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+    details = [
+        {"field": ".".join(str(part) for part in err["loc"]), "message": err["msg"]}
+        for err in exc.errors()
+    ]
+    return error_response(422, "validation_error", "Request is not valid", details)
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
+    return error_response(500, "internal_error", "Internal server error")
+
+
+# --- Section 6: token ---
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/token")
+
+
+def create_token(username: str) -> str:
+    payload = {"sub": username, "exp": datetime.now(UTC) + timedelta(minutes=30)}
+    return jwt.encode(payload, SECRET, algorithm="HS256")
+
+
+async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]) -> str:
+    try:
+        payload = jwt.decode(
+            token, SECRET, algorithms=["HS256"], options={"require": ["exp", "sub"]}
+        )
+    except jwt.InvalidTokenError as exc:
+        raise HTTPException(status_code=401, detail="Invalid token") from exc
+    return payload["sub"]
+
+
+@app.post("/token")
+async def login(form: Annotated[OAuth2PasswordRequestForm, Depends()]):
+    # Simplified: the project compares secrets with hmac.compare_digest (section 9).
+    if USERS.get(form.username) != form.password:
+        raise HTTPException(status_code=401, detail="Incorrect username or password")
+    return {"access_token": create_token(form.username), "token_type": "bearer"}
+
+
+# --- Endpoints ---
+
+
+@app.get("/health")
+async def health(request: Request):
+    return {"status": "ok", "started_at": request.app.state.started_at}
+
+
+@app.get("/documents/{document_id}")
+async def get_document(
+    document_id: int,
+    user: Annotated[str, Depends(get_current_user)],
+    repo: Annotated[MemoryRepository, Depends(get_repository)],
+):
+    document = await repo.get(document_id)
+    if document is None:
+        raise NotFoundError(f"Document {document_id} not found")
+    return document
+```
+
+</details>
+
+Щоб перевірити його, відкрийте `/docs`, натисніть **Authorize** і увійдіть як `analyst` з паролем `demo-password`. Потім запитайте документи `1`, `999` і `abc`: отримаєте 200, 404 і 422, і обидві помилки матимуть одну форму.
+
 ## 7. Обіцянка на роки
 
 Сервіс уміє все, що ми хотіли. Останнє запитання про майбутнє: як змінювати його, коли ним уже користуються?
@@ -274,6 +435,8 @@ async def get_document(
 Припустімо, аналітик просить додати у відповідь валюту. Додаємо поле `currency`, і старі клієнти його просто не помічають. Потім хтось пропонує перейменувати `total` на `amount`, бо так зрозуміліше. Сервіс оплат, який читає `total`, зупиниться тієї ж хвилини. Ми повернулися до історії з колонкою з першого розділу, тільки тепер зламали не базу, а власну обіцянку.
 
 Відрізнити безпечну зміну від небезпечної легко, якщо спитати: **чи працюватиме клієнт, який про неї не знає?** Якщо ні, стару обіцянку лишаємо в силі, а поруч даємо нову за іншою адресою. Щоб це було можливо, версію пишуть в адресі з першого дня: `/api/v1/documents`. Колись поруч з'явиться `/api/v2/documents`, і клієнти перейдуть, коли будуть готові.
+
+> **Поширена хибна думка: «версію додамо, коли з'явиться друга».** Тоді перша житиме за адресою без версії, і щоб навести лад, доведеться просити всіх клієнтів змінити адреси. Тобто зламати саме те, що версія мала берегти.
 
 Обіцянку можна порушити й випадково. Хтось додасть до документа внутрішнє поле з коментарем бухгалтера, а ендпоінт повертає весь об'єкт. Щоб такого не сталося, форму відповіді описують окремою моделлю:
 
@@ -329,7 +492,46 @@ flowchart TD
 
 Якщо згодом забудете деталі, відновіть їх із цих трьох думок. А закріпити допоможуть [вправи](exercises.md) і [квіз](quiz.md).
 
-## 10. Що читати далі
+## 10. Конспект
+
+Сторінка для швидкого повторення. Якщо якийсь рядок незрозумілий, поверніться до вказаного розділу.
+
+**Головна думка.** API є обіцянкою. Усередині можна міняти все, доки клієнт отримує обіцяне.
+
+| Термін | Означення | Розділ |
+|---|---|---|
+| API | Посередник, через якого інші програми звертаються до системи, не знаючи її будови | 1 |
+| Контракт | Обіцяна форма запиту, відповіді й помилки | 1 |
+| Ендпоінт | Пара «метод і адреса», за яку відповідає одна функція | 2 |
+| ASGI | Стандарт, за яким сервер (Uvicorn) викликає застосунок (FastAPI) | 2 |
+| OpenAPI | Машиночитний опис API, з якого будується `/docs` | 2 |
+| Цикл подій | Один потік, що веде багато запитів і перемикається на `await` | 3 |
+| Залежність | Те, що функції потрібне для роботи і що вона отримує ззовні через `Depends` | 4 |
+| Lifespan | Код, який виконується один раз на старті й один раз під час зупинки | 4 |
+| Обробник помилок | Функція, що перетворює виняток на відповідь у єдиній формі | 5 |
+| JWT | Підписаний, але не зашифрований токен `header.payload.signature` | 6 |
+| Роутер | Група ендпоінтів одного модуля | 7 |
+
+**`async def` чи `def`?** Є бібліотека з `await`: `async def`. Є лише блокуюча: `def`. Блокуючий виклик в `async def`: помилка.
+
+**Коди відповідей**
+
+| Код | Значення | Що робить клієнт |
+|---|---|---|
+| 200 | Готово | Читає відповідь |
+| 202 | Прийнято, результат згодом | Перевіряє пізніше |
+| 401 | Невідомо, хто звертається | Входить знову |
+| 404 | Немає такої адреси або документа | Не повторює |
+| 422 | Запит складено неправильно | Виправляє запит |
+| 500 | Помилка в сервісі | Може повторити пізніше |
+
+**Форма помилки.** `{"error": {"code", "message", "details"}}`: `code` для програми, `message` для людини, `details` про те, що виправити.
+
+**Токен.** Захищає від підробки, не захищає від читання та крадіжки. Під час перевірки алгоритм задаємо ми, а `exp` обов'язковий.
+
+**Нова версія API** потрібна тоді, коли клієнт, який не знає про зміну, перестане працювати.
+
+## 11. Що читати далі
 
 Офіційну документацію найкраще відкривати з конкретним запитанням. Ось куди йти за продовженням кожного розділу.
 
