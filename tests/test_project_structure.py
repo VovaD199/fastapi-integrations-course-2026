@@ -8,7 +8,7 @@ import pytest
 
 import integration_platform
 
-MODULES = ["connectors", "ingestion", "documents", "agent", "contracts"]
+MODULES = ["core", "connectors", "ingestion", "documents", "agent", "contracts"]
 PACKAGE_DIR = Path(integration_platform.__file__).parent
 
 
