@@ -20,7 +20,7 @@ style: |
 ## Один файл, дві суми
 
 ```python
-invoices["total"][0] = 1200   # забули ПДВ: було 1000
+invoices["total"][0] = 1200  # забули ПДВ: було 1000
 print(invoices["total"].sum())
 ```
 
@@ -67,6 +67,7 @@ print(invoices["total"].sum())
 def collect_codes(invoice, codes=[]):
     codes.append(invoice["tax_id"])
     return codes
+
 
 print(collect_codes({"tax_id": "00123458"}))
 print(collect_codes({"tax_id": "31234562"}))
@@ -143,7 +144,7 @@ ruff format.......................Failed
 ## Модулі: через двері, не крізь стіну
 
 ```python
-from integration_platform.contracts import Invoice         # двері
+from integration_platform.contracts import Invoice  # двері
 from integration_platform.contracts.models import Invoice  # крізь стіну
 ```
 
