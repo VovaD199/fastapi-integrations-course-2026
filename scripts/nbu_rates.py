@@ -50,6 +50,8 @@ def to_dataframe(records: list[dict]) -> pd.DataFrame:
     if not records:
         return pd.DataFrame(columns=columns)
     df = pd.DataFrame.from_records(records)
+    if "rate_per_unit" in df.columns:  # e.g. the range endpoint quotes the yen per 10 units
+        df["rate"] = df["rate_per_unit"]
     df = df.reindex(columns=columns)
     for col in ("exchangedate", "calcdate"):
         df[col] = pd.to_datetime(df[col], format="%d.%m.%Y")

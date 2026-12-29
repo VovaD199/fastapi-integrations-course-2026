@@ -10,7 +10,7 @@ FILES = [(step, path) for step, files in STEPS.items() for path in files]
 
 
 @pytest.mark.parametrize(("step", "path"), FILES)
-def test_starter_applies_to_current_code(step: int, path: str) -> None:
+def test_starter_applies_to_current_code(step: str, path: str) -> None:
     source = (ROOT / path).read_text(encoding="utf-8")
     ast.parse(blank(source, STEPS[step][path]))  # every function exists, result is valid Python
 

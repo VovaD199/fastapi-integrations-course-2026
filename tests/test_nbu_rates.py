@@ -74,6 +74,11 @@ def test_to_dataframe_handles_daily_endpoint_shape() -> None:
     assert len(df) == 5
     assert df["calcdate"].isna().all()
 
+    # The range endpoint quotes the yen per 10 units; our rate is always per one unit.
+    yen = {"exchangedate": "24.11.2026", "cc": "JPY", "rate": 2.8336, "units": 10}
+    df = to_dataframe([yen | {"rate_per_unit": 0.28336, "calcdate": "23.11.2026"}])
+    assert df["rate"].iloc[0] == pytest.approx(0.28336)
+
 
 def test_to_dataframe_empty() -> None:
     assert to_dataframe([]).empty
