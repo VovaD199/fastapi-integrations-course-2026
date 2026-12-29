@@ -2,7 +2,8 @@
 
     uv run python -m scripts.start_step 2     # or 3
 
-The reference code stays in the `main` branch. Work in your own branch.
+The reference code stays in the course template (`template/main`), or in `main` if you cloned the
+course repository itself. Work in your own branch.
 """
 
 from __future__ import annotations
@@ -142,6 +143,11 @@ def _git(*args: str) -> str:
     return result.stdout.strip()
 
 
+def reference() -> str:
+    """Where the reference code is: the course template in a student's repository, else main."""
+    return "template/main" if _git("branch", "--remotes", "--list", "template/main") else "main"
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Prepare the starter version of a step")
     parser.add_argument("step", type=int, choices=sorted(STEPS))
@@ -149,13 +155,13 @@ def main(argv: list[str] | None = None) -> None:
     sys.stdout.reconfigure(encoding="utf-8")  # Ukrainian text in a Windows console
 
     if _git("branch", "--show-current") == "main":
-        sys.exit(f"Спочатку створіть свою гілку: git switch -c step-0{step}-my")
+        sys.exit(f"Спочатку створіть свою гілку: git switch -c step-0{step}-02")
     if _git("status", "--porcelain", "--", *STEPS[step]):
         sys.exit("У файлах кроку є незбережені зміни. Закомітьте їх, щоб нічого не втратити.")
 
     for path in apply(step):
         print(f"{path}: {', '.join(STEPS[step][path])}")
-    print("\nНапишіть ці функції. Еталон: git show main:<шлях до файла>")
+    print(f"\nНапишіть ці функції. Еталон: git show {reference()}:<шлях до файла>")
 
 
 if __name__ == "__main__":

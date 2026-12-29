@@ -1,0 +1,26 @@
+# Creates the epic and tasks of a course step in a repository made from this template:
+# Actions -> Create step tasks -> Run workflow.
+name: Create step tasks
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: Номер кроку
+        type: choice
+        options: ["2"]
+        required: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/create_tasks.py "$STEP"
+        env:
+          STEP: ${{ inputs.step }}
+          GITHUB_TOKEN: ${{ github.token }}
