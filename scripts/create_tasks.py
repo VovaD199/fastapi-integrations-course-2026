@@ -3,7 +3,7 @@
 GitHub does not copy issues into a repository created from a template, so their texts live in
 `.github/course/step-NN/`. The "Create step tasks" workflow runs this script:
 
-    python scripts/create_tasks.py 2
+    python scripts/create_tasks.py 2      # or 2.0
 
 Standard library only: the workflow does not install the project.
 """
@@ -47,8 +47,14 @@ def parse(text: str) -> IssueText:
     return IssueText(fields["title"], fields["labels"].split(", "), body)
 
 
-def load(step: int, course: Path = COURSE) -> tuple[IssueText, list[IssueText]]:
-    folder = course / f"step-{step:02d}"
+def slug(step: int | str) -> str:
+    """Suffix of folders, labels and branches: 2 -> "02", "2.0" -> "02-0"."""
+    major, _, minor = str(step).partition(".")
+    return f"{int(major):02d}" + (f"-{minor}" if minor else "")
+
+
+def load(step: int | str, course: Path = COURSE) -> tuple[IssueText, list[IssueText]]:
+    folder = course / f"step-{slug(step)}"
     tasks = [parse(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("[0-9][0-9].md"))]
     return parse((folder / "epic.md").read_text(encoding="utf-8")), tasks
 
@@ -89,11 +95,11 @@ def ensure_label(github: GitHub, name: str) -> None:
             raise
 
 
-def create(github: GitHub, repo: str, step: int) -> int:
+def create(github: GitHub, repo: str, step: int | str) -> int:
     """Create all issues of the step and return the number of the epic."""
     if github.call("GET").get("is_template"):
         sys.exit("Це шаблон курсу. Створіть із нього власний репозиторій: Use this template.")
-    if github.call("GET", f"/issues?labels=epic,step-{step:02d}&state=all"):
+    if github.call("GET", f"/issues?labels=epic,step-{slug(step)}&state=all"):
         sys.exit(f"Епік кроку {step} уже є в цьому репозиторії, другий не створюю.")
 
     epic, tasks = load(step)
@@ -119,7 +125,7 @@ def create(github: GitHub, repo: str, step: int) -> int:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Create GitHub issues of a course step")
-    parser.add_argument("step", type=int)
+    parser.add_argument("step", help="step number, e.g. 2 or 2.0")
     step = parser.parse_args(argv).step
     repo = os.environ["GITHUB_REPOSITORY"]
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
