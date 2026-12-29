@@ -59,7 +59,7 @@ STEPS: dict[int, dict[str, dict[str, str]]] = {
     3: {
         f"{SRC}/contracts/types.py": {
             "edrpou_check_digit": stub(
-                "Порахуйте контрольну цифру ЄДРПОУ за алгоритмом з README кроку 3 і тестами.",
+                "Порахуйте контрольну цифру ЄДРПОУ. Алгоритм: розділ 3 навчального файлу кроку 3.",
                 "return 0",
             ),
             "_validate_edrpou": stub(

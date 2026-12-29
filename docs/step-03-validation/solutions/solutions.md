@@ -78,16 +78,31 @@ def test_unknown_unit() -> None:
 ```json
 {"input": "1 234,56 грн", "valid": true, "expected": "1234.56", "note": "currency suffix from a PDF"},
 {"input": "1234,56грн.", "valid": true, "expected": "1234.56", "note": "suffix with a dot"},
+{"input": "1,000 грн", "valid": false, "note": "still ambiguous with a suffix"},
 ```
 
-У `parse_amount` одразу після прибирання пробілів:
+У `contracts/types.py` очищення рядка виносимо в одну функцію:
 
 ```python
-    text = _SPACES.sub("", value)
-    text = text.removesuffix("грн.").removesuffix("грн")
+def _clean_amount(value: str) -> str:
+    return _SPACES.sub("", value).removesuffix("грн.").removesuffix("грн")
+```
+
+У `parse_amount`:
+
+```python
+    text = _clean_amount(value)
+```
+
+У `parse_money`:
+
+```python
+    if isinstance(value, str) and re.search(r"[.,]\d{3,}$", _clean_amount(value)):
 ```
 
 Пробіли вже прибрані, тож `"1 234,56 грн"` перетворюється на `"1234,56грн"`. Якби спершу знімали `"грн"`, то в `"1234,56грн."` лишилася б крапка, і рядок став би неоднозначним.
+
+Чому змінюємо обидві функції: `parse_money` шукає три знаки після коми **в кінці** рядка. Якщо навчити позначки лише `parse_amount`, то в `"1,000 грн"` кінцем буде `грн`, перевірка нічого не помітить, і тисяча гривень стане однією.
 
 ## Вправа 3. Налаштування для конекторів
 
