@@ -1,6 +1,6 @@
 """Prepare the starter version of a course step: blank the functions the student writes.
 
-    uv run python -m scripts.start_step 2     # or 3
+    uv run python -m scripts.start_step 2     # or 2.0, 3
 
 The reference code stays in the course template (`template/main`), or in `main` if you cloned the
 course repository itself. Work in your own branch.
@@ -15,6 +15,8 @@ import sys
 import textwrap
 from pathlib import Path
 
+from scripts.create_tasks import slug
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = "src/integration_platform"
 
@@ -27,8 +29,22 @@ def stub(task: str, body: str = TODO) -> str:
 
 
 # step -> file -> function or Class.method -> new body. Signatures and decorators stay as in main.
-STEPS: dict[int, dict[str, dict[str, str]]] = {
-    2: {
+STEPS: dict[str, dict[str, dict[str, str]]] = {
+    "2.0": {
+        "scripts/nbu_rates.py": {
+            "fetch_rates": stub(
+                "Перевірте, що start не пізніше за end (інакше ValueError). Надішліть GET на "
+                "RANGE_PATH з параметрами start, end, valcode, sort, order, json. Перевірте "
+                "статус і те, що відповідь є списком."
+            ),
+            "to_dataframe": stub(
+                "Залиште колонки exchangedate, cc, rate, calcdate. Дати розберіть за форматом "
+                "НБУ, курс зробіть числом за одну одиницю валюти, відсортуйте за датою. "
+                "Для порожнього списку поверніть порожню таблицю з тими самими колонками."
+            ),
+        },
+    },
+    "2": {
         f"{SRC}/core/errors.py": {
             "register_error_handlers": stub(
                 "Зареєструйте обробники для AppError, StarletteHTTPException, "
@@ -56,7 +72,7 @@ STEPS: dict[int, dict[str, dict[str, str]]] = {
             "get_document": stub("Поверніть документ з repo або киньте NotFoundError."),
         },
     },
-    3: {
+    "3": {
         f"{SRC}/contracts/types.py": {
             "edrpou_check_digit": stub(
                 "Порахуйте контрольну цифру ЄДРПОУ за алгоритмом з README кроку 3 і тестами.",
@@ -125,7 +141,7 @@ def blank(source: str, bodies: dict[str, str]) -> str:
 NOQA = "# ruff: noqa: F401  (стартова версія: ці імпорти вам знадобляться)\n"
 
 
-def apply(step: int, root: Path = ROOT) -> list[str]:
+def apply(step: str, root: Path = ROOT) -> list[str]:
     """Blank the files of one step under ``root`` and return their paths."""
     results = {
         path: NOQA + blank((root / path).read_text(encoding="utf-8"), bodies).removeprefix(NOQA)
@@ -150,12 +166,12 @@ def reference() -> str:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Prepare the starter version of a step")
-    parser.add_argument("step", type=int, choices=sorted(STEPS))
+    parser.add_argument("step", choices=sorted(STEPS))
     step = parser.parse_args(argv).step
     sys.stdout.reconfigure(encoding="utf-8")  # Ukrainian text in a Windows console
 
     if _git("branch", "--show-current") == "main":
-        sys.exit(f"Спочатку створіть свою гілку: git switch -c step-0{step}-02")
+        sys.exit(f"Спочатку створіть свою гілку: git switch -c step-{slug(step)}-02")
     if _git("status", "--porcelain", "--", *STEPS[step]):
         sys.exit("У файлах кроку є незбережені зміни. Закомітьте їх, щоб нічого не втратити.")
 

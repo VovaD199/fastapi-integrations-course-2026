@@ -5,9 +5,9 @@ from typing import Any
 
 import pytest
 
-from scripts.create_tasks import COURSE, create, load, render
+from scripts.create_tasks import COURSE, create, load, render, slug
 
-STEPS = [int(p.name.removeprefix("step-")) for p in sorted(COURSE.glob("step-*"))]
+STEPS = [p.name.removeprefix("step-").replace("-", ".") for p in sorted(COURSE.glob("step-*"))]
 
 
 class FakeGitHub:
@@ -34,7 +34,7 @@ class FakeGitHub:
 
 
 @pytest.mark.parametrize("step", STEPS)
-def test_step_is_created_without_unresolved_placeholders(step: int) -> None:
+def test_step_is_created_without_unresolved_placeholders(step: str) -> None:
     github = FakeGitHub()
     epic_number = create(github, "student/my-course", step)
     _, tasks = load(step)
@@ -42,21 +42,21 @@ def test_step_is_created_without_unresolved_placeholders(step: int) -> None:
     assert len(github.sub_issues) == len(tasks)
     for issue in github.issues.values():
         assert "{{" not in issue["body"]
-        assert f"step-{step:02d}" in issue["labels"]
+        assert f"step-{slug(step)}" in issue["labels"]
     assert "https://github.com/student/my-course/blob/main/" in github.issues[epic_number]["body"]
 
 
 @pytest.mark.parametrize("step", STEPS)
-def test_every_task_ends_with_a_pull_request(step: int) -> None:
+def test_every_task_ends_with_a_pull_request(step: str) -> None:
     epic, tasks = load(step)
     for number, task in enumerate(tasks, start=1):
-        assert f"`step-{step:02d}-{number:02d}` у `main`" in task.body
+        assert f"`step-{slug(step)}-{number:02d}` у `main`" in task.body
         assert f"Closes {{{{task:{number}}}}}" in task.body
         assert f"| {number} | {{{{task:{number}}}}} |" in epic.body
 
 
 @pytest.mark.parametrize("step", STEPS)
-def test_story_points_add_up(step: int) -> None:
+def test_story_points_add_up(step: str) -> None:
     epic, tasks = load(step)
     points = [int(re.search(r"sp-(\d)", " ".join(task.labels))[1]) for task in tasks]
     assert f"**{sum(points)} сторіпоінт" in epic.body
@@ -78,6 +78,18 @@ def test_refuses_template_and_second_run(github: FakeGitHub) -> None:
     with pytest.raises(SystemExit):
         create(github, "student/my-course", 2)
     assert github.issues == {}
+
+
+def test_slug() -> None:
+    assert [slug(2), slug("2"), slug("2.0"), slug(12)] == ["02", "02", "02-0", "12"]
+
+
+def test_workflow_offers_every_step() -> None:
+    workflow = (COURSE.parent / "workflows" / "create-step-tasks.yml").read_text("utf-8")
+    options = re.search(r"options: \[(.*)\]", workflow)[1]
+    assert sorted(slug(o) for o in re.findall(r'"([\d.]+)"', options)) == sorted(
+        slug(step) for step in STEPS
+    )
 
 
 def test_render_numbers() -> None:
