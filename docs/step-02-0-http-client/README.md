@@ -47,7 +47,7 @@ with httpx.Client(base_url="https://bank.gov.ua", timeout=10.0) as client:
 ```
 
 - `base_url` і `params` замість склеювання рядків: httpx сам закодує параметри.
-- `timeout` обов'язковий: без нього завислий сервер зупинить увесь пайплайн.
+- `timeout` пишемо явно. httpx без нього чекає 5 секунд, але інші бібліотеки (наприклад `requests`) можуть чекати без обмеження, і завислий сервер зупинить увесь пайплайн.
 - `with` закриває з'єднання.
 
 Асинхронний `httpx.AsyncClient`, повторні спроби і пагінацію розберемо на кроці 5.
@@ -87,7 +87,7 @@ client = httpx.Client(base_url="https://bank.gov.ua", transport=httpx.MockTransp
 |---|---|---|
 | `JSONDecodeError` | Забули параметр `json`, API повернув XML | Додати `"json": ""` у `params` |
 | 01.12 стало 12 січня | `pd.to_datetime` без формату прочитав дату як місяць/день | Завжди вказувати `format="%d.%m.%Y"` |
-| Скрипт «висить» | Немає `timeout` | `httpx.Client(timeout=10.0)` |
+| Скрипт «висить» | Немає `timeout` або він завеликий | `httpx.Client(timeout=10.0)` |
 | Тест падає без інтернету | Тест ходить у справжню мережу | `httpx.MockTransport` і фікстура |
 | `ModuleNotFoundError: scripts` | Запуск файлу напряму не з кореня | `uv run python -m scripts.nbu_rates` з кореня репозиторію |
 

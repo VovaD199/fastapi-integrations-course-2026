@@ -41,6 +41,8 @@ def test_openapi_describes_our_422_format(client: TestClient) -> None:
     schema = spec["paths"]["/api/v1/documents"]["get"]["responses"]["422"]["content"]
     assert schema["application/json"]["schema"]["$ref"].endswith("/ErrorResponse")
     assert "HTTPValidationError" not in spec["components"]["schemas"]
+    login = spec["paths"]["/api/v1/auth/token"]["post"]["responses"]
+    assert login["401"]["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorResponse")
 
 
 # --- auth ---------------------------------------------------------------------

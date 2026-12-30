@@ -127,6 +127,14 @@ async def list_documents(user: CurrentUser, ...) -> DocumentList: ...
    curl -s localhost:8000/api/v1/documents -H "Authorization: Bearer <token>"
    ```
 
+   У Windows PowerShell `curl` може бути псевдонімом іншої команди, тому там пишіть так:
+
+   ```powershell
+   $login = @{ username = "analyst"; password = "analyst-dev-password" }
+   $token = (Invoke-RestMethod -Method Post http://localhost:8000/api/v1/auth/token -Body $login).access_token
+   Invoke-RestMethod http://localhost:8000/api/v1/documents -Headers @{ Authorization = "Bearer $token" }
+   ```
+
 7. **Тести.** `uv run pytest tests/test_api.py -v`. `TestClient` у `with` запускає lifespan, а фікстура `auth_headers` у `tests/conftest.py` створює валідний токен без логіну.
 
 ## Стартова версія: напишіть ключовий код самі
@@ -134,7 +142,7 @@ async def list_documents(user: CurrentUser, ...) -> DocumentList: ...
 У `main` лежить готовий код кроку. Щоб написати головні функції самостійно, створіть свою гілку і приберіть їх тіла:
 
 ```bash
-git switch -c step-02-my
+git switch -c step-02-02   # назва гілки з таски 2.2
 uv run python -m scripts.start_step 2
 ```
 

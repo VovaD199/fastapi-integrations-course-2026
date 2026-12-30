@@ -204,7 +204,7 @@ class Settings(BaseSettings):
 У `main` лежить готовий код кроку. Щоб написати головні функції самостійно, створіть свою гілку і приберіть їх тіла:
 
 ```bash
-git switch -c step-03-my
+git switch -c step-03-02   # назва гілки з таски 3.2
 uv run python -m scripts.start_step 3
 ```
 
@@ -239,7 +239,7 @@ uv run pytest tests/test_types.py tests/test_models.py tests/test_ingestion.py
 ## Перевір себе
 
 ```bash
-uv run pytest          # 166 passed (і тести ваших вправ)
+uv run pytest          # 167 passed (і тести ваших вправ)
 uv run ruff check .    # All checks passed!
 ```
 

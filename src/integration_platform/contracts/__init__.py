@@ -6,6 +6,7 @@ On step 12 this package becomes a library that every service installs.
 
 from integration_platform.contracts.events import DocumentReceived
 from integration_platform.contracts.models import (
+    TOLERANCE,
     Counterparty,
     Currency,
     ExternalRef,
@@ -33,6 +34,7 @@ from integration_platform.contracts.types import (
 )
 
 __all__ = [
+    "TOLERANCE",
     "Counterparty",
     "Currency",
     "DocumentReceived",

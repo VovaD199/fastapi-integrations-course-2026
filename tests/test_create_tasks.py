@@ -21,6 +21,8 @@ class FakeGitHub:
 
     def call(self, method: str, path: str = "", data: dict | None = None) -> Any:
         if method == "GET":
+            if path.startswith("/issues?state=all"):
+                return list(self.issues.values()) if path.endswith("&page=1") else []
             return self.epics if path else self.info
         if path == "/issues":
             number = len(self.issues) + 5
@@ -78,6 +80,26 @@ def test_refuses_template_and_second_run(github: FakeGitHub) -> None:
     with pytest.raises(SystemExit):
         create(github, "student/my-course", 2)
     assert github.issues == {}
+
+
+def test_rerun_after_a_failure_creates_no_copies() -> None:
+    class Flaky(FakeGitHub):
+        fail = True
+
+        def call(self, method: str, path: str = "", data: dict | None = None) -> Any:
+            if self.fail and method == "PATCH" and len(self.issues) > 3:
+                self.fail = False
+                raise ConnectionError("network is down")
+            return super().call(method, path, data)
+
+    github = Flaky()
+    with pytest.raises(ConnectionError):
+        create(github, "student/my-course", 2)
+    create(github, "student/my-course", 2)
+
+    _, tasks = load(2)
+    assert len(github.issues) == len(tasks) + 1
+    assert all("body" in issue for issue in github.issues.values())
 
 
 def test_slug() -> None:

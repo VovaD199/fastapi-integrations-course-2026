@@ -7,6 +7,7 @@ that «Вчасно» sends kopecks. Canonical models then check that the number
 from decimal import Decimal
 
 from integration_platform.contracts import (
+    TOLERANCE,
     Counterparty,
     ExternalRef,
     Invoice,
@@ -60,9 +61,16 @@ def purchase_order_from_erp(raw: ErpPurchaseOrderRaw) -> PurchaseOrder:
     for line in raw.lines:
         amount = parse_money(line.amount)
         vat = parse_money(line.vat)
+        quantity = parse_amount(line.quantity)
+        if quantity <= 0:  # before any division by it
+            raise ValueError(f"line {line.line_number}: quantity must be positive")
+        # «Ціна» and «Сума» are both with VAT or both without it, so compare them as sent.
+        # 1С rounds the price to kopecks, hence half a kopeck of slack per unit.
+        price = parse_amount(line.price)
+        if abs(quantity * price - amount) > TOLERANCE + quantity * Decimal("0.005"):
+            raise ValueError(f"line {line.line_number}: price {price} × {quantity} != {amount}")
         if raw.prices_include_vat:  # 1С can keep prices with VAT: take VAT out
             amount -= vat
-        quantity = parse_amount(line.quantity)
         lines.append(
             InvoiceLine(
                 name=line.nomenclature.description,

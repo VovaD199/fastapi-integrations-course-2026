@@ -15,6 +15,10 @@ permissions:
   contents: read
   issues: write
 
+# Two runs at once would not see each other's issues and would create copies.
+concurrency:
+  group: create-step-tasks
+
 jobs:
   create:
     runs-on: ubuntu-latest
