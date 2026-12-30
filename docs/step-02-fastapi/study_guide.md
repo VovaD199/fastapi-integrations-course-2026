@@ -12,7 +12,7 @@
 - відокремити ендпоінт від сховища й авторизації за допомогою `Depends`;
 - спроєктувати єдиний формат помилок, описати його в OpenAPI і захистити ендпоінт токеном, розуміючи межі цього захисту.
 
-Читання займе орієнтовно 30–40 хвилин, а разом із запуском прикладів понад годину. У розділі 6 є [повний код прикладу](#увесь-приклад-в-одному-файлі), а наприкінці [конспект на одну сторінку](#10-конспект).
+Читання займе орієнтовно 30–40 хвилин, а разом із запуском прикладів понад годину. Наприкінці розділу 6 є посилання на [повний код прикладу](#увесь-приклад-в-одному-файлі), який відкривають після тасок, а наприкінці [конспект на одну сторінку](#10-конспект).
 
 Приклади можна запускати. Створіть файл `data/local/archive.py` (ця папка не потрапляє в Git) і міняйте його разом із текстом:
 
@@ -299,49 +299,53 @@ class ErrorResponse(BaseModel):
 
 Накладні не для сторонніх очей. Найпростіше було б вимагати логін і пароль у кожному запиті, але тоді пароль постійно подорожує мережею, а сервіс щоразу його перевіряє. У житті це вирішили давно: на вході ви один раз показуєте паспорт і отримуєте перепустку з іменем, строком дії та печаткою. Далі охороні досить глянути на печатку.
 
-Така перепустка в нас називається **JWT** (JSON Web Token). Клієнт один раз надсилає логін і пароль, отримує токен і додає його до кожного запиту в заголовку `Authorization: Bearer <токен>`. Видати його просто:
+Така перепустка в нас називається **JWT** (JSON Web Token). Клієнт один раз надсилає логін і пароль, отримує токен і додає його до кожного запиту в заголовку `Authorization: Bearer <токен>`. Токен для входу ви видасте самі в тасках, а як працює бібліотека, покажу на сусідній задачі: посиланні, за яким бухгалтер без входу відкриває одну накладну.
 
 ```python
-def create_token(username: str) -> str:
-    payload = {"sub": username, "exp": datetime.now(UTC) + timedelta(minutes=30)}
+def create_share_token(document_id: int) -> str:
+    payload = {"doc": document_id, "exp": datetime.now(UTC) + timedelta(hours=24)}
     return jwt.encode(payload, SECRET, algorithm="HS256")
 ```
 
-`sub` каже, хто це, а `exp`, до якого часу дійсно. Результат схожий на шифр: три довгі частини через крапку, `header.payload.signature`. Перевіримо, чи справді це шифр. Візьмемо середню частину і розкодуємо її **без ключа**:
+`doc` каже, яку накладну відкрити, а `exp`, до якого часу дійсно посилання. У токені для входу замість `doc` стоїть `sub`, тобто хто це. Результат схожий на шифр: три довгі частини через крапку, `header.payload.signature`. Перевіримо, чи справді це шифр. Візьмемо середню частину і розкодуємо її **без ключа**:
 
 ```python
 header, payload, signature = token.split(".")
 print(json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))))
-# {'sub': 'analyst', 'exp': 1798499551}
+# {'doc': 1, 'exp': 1798499551}
 ```
 
 Усе читається. Отже, JWT нічого не приховує, і класти в нього пароль чи email клієнта не можна. Для чого ж тоді ключ?
 
-Замінимо в payload `analyst` на `director`, закодуємо назад і надішлемо з тим самим підписом. Сервіс відповість 401. Підпис обчислено з перших двох частин і секретного ключа, тож до зміненого тексту стара печатка не підходить, а зробити нову без ключа не вийде. Токен захищає **від підробки, а не від читання**.
+Замінимо в payload номер накладної `1` на `2`, закодуємо назад і надішлемо з тим самим підписом. Сервіс відповість 401. Підпис обчислено з перших двох частин і секретного ключа, тож до зміненого тексту стара печатка не підходить, а зробити нову без ключа не вийде. Токен захищає **від підробки, а не від читання**.
 
 > **Поширена хибна думка: «JWT зашифрований, адже його неможливо прочитати».** Нечитабельним його робить base64url. Це кодування, а не шифр: воно лише записує дані символами, безпечними для адреси й заголовка, і повертається назад без жодного ключа.
 
-Лишилося перевіряти перепустку перед кожним запитом. Чи не доведеться дописувати це в кожен ендпоінт? Згадайте розділ 4: ендпоінт уміє сказати, що йому потрібно, а якщо залежність відмовить, його не викличуть. Поточний користувач є такою самою залежністю, як і сховище:
+Лишилося перевіряти перепустку перед кожним запитом. Чи не доведеться дописувати це в кожен ендпоінт? Згадайте розділ 4: ендпоінт уміє сказати, що йому потрібно, а якщо залежність відмовить, його не викличуть. Поточний користувач є такою самою залежністю, як і сховище. Перевірка токена виглядає однаково для будь-якого призначення, ось вона для нашого посилання:
+
+```python
+def read_share_token(token: str) -> int:
+    try:
+        payload = jwt.decode(
+            token, SECRET, algorithms=["HS256"], options={"require": ["exp", "doc"]}
+        )
+    except jwt.InvalidTokenError as exc:
+        raise HTTPException(status_code=401, detail="Invalid link") from exc
+    return payload["doc"]
+```
+
+Для входу вам знадобиться залежність із таким початком, а тіло напишете самі:
 
 ```python
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/token")  # дістає токен із заголовка
 
 
-async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]) -> str:
-    try:
-        payload = jwt.decode(
-            token, SECRET, algorithms=["HS256"], options={"require": ["exp", "sub"]}
-        )
-    except jwt.InvalidTokenError as exc:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid token",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
-    return payload["sub"]
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+) -> str: ...  # перевірте токен і поверніть sub
 ```
 
-Два аргументи `jwt.decode` тут не для краси. Назва алгоритму записана і в самому токені, але токен надіслав незнайомець, і він міг написати там `none`, тобто «без підпису». Тому дозволені алгоритми називаємо **ми**. А `require` відхиляє токен без строку дії, який інакше діяв би вічно. Заголовок `WWW-Authenticate: Bearer` у відповіді 401 каже клієнту, яким способом тут представляються. Коли токена немає зовсім, його додає сам `OAuth2PasswordBearer`, а для недійсного токена це маємо зробити ми.
+Два аргументи `jwt.decode` тут не для краси. Назва алгоритму записана і в самому токені, але токен надіслав незнайомець, і він міг написати там `none`, тобто «без підпису». Тому дозволені алгоритми називаємо **ми**. А `require` відхиляє токен без строку дії, який інакше діяв би вічно. Він же не дає використати токен одного призначення для іншого: посилання на накладну не має `sub`, тож увійти з ним не вийде. Заголовок `WWW-Authenticate: Bearer` у відповіді 401 каже клієнту, яким способом тут представляються. Коли токена немає зовсім, його додає сам `OAuth2PasswordBearer`, а для недійсного токена це маємо зробити ми.
 
 Ендпоінт тепер каже все, що йому потрібно, одним списком:
 
@@ -366,170 +370,9 @@ async def get_document(
 
 ### Увесь приклад в одному файлі
 
-Вище ми показували лише те, що змінювалося. Ось увесь сервіс з імпортами, ендпоінтом входу й усіма обробниками з розділу 5. Замініть ним вміст `data/local/archive.py`.
+Увесь навчальний сервіс з імпортами, ендпоінтом входу й усіма обробниками з розділу 5 лежить у [`solutions/archive.py`](solutions/archive.py). Відкривайте його **після тасок** цього кроку, щоб порівняти зі своїм: там є все, що ви пишете самі.
 
-<details>
-<summary><b>Показати повний код archive.py</b></summary>
-
-```python
-"""Learning example of step 2: one document service in a single file."""
-
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from datetime import UTC, datetime, timedelta
-from typing import Annotated
-
-import jwt
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from pydantic import BaseModel
-from starlette.exceptions import HTTPException as StarletteHTTPException
-
-SECRET = "demo-secret-demo-secret-demo-secret!"  # demo only: real secrets live in .env
-USERS = {"analyst": "demo-password"}
-DOCUMENTS = {
-    1: {"number": "РН-000125", "tax_id": "00123458", "total": "1200.00"},
-    2: {"number": "ПН-77", "tax_id": "31234562", "total": "18540.00"},
-}
-
-
-# --- Section 4: lifespan and storage ---
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    app.state.started_at = datetime.now(UTC)
-    yield
-
-
-app = FastAPI(lifespan=lifespan)
-
-
-class MemoryRepository:
-    async def get(self, document_id: int) -> dict | None:
-        return DOCUMENTS.get(document_id)
-
-
-def get_repository() -> MemoryRepository:
-    return MemoryRepository()
-
-
-# --- Section 5: one format for all errors ---
-
-
-class NotFoundError(Exception):
-    def __init__(self, message: str) -> None:
-        self.message = message
-
-
-class ErrorBody(BaseModel):
-    code: str
-    message: str
-    details: list[dict] = []
-
-
-class ErrorResponse(BaseModel):
-    error: ErrorBody
-
-
-def error_response(
-    status: int, code: str, message: str, details: list | None = None, headers: dict | None = None
-) -> JSONResponse:
-    body = ErrorResponse(error=ErrorBody(code=code, message=message, details=details or []))
-    return JSONResponse(status_code=status, content=body.model_dump(), headers=headers)
-
-
-def documented(*statuses: int) -> dict:
-    """Describe error responses in OpenAPI: handlers alone do not change the schema."""
-    return {status: {"model": ErrorResponse} for status in statuses}
-
-
-@app.exception_handler(NotFoundError)
-async def handle_not_found(request: Request, exc: NotFoundError) -> JSONResponse:
-    return error_response(404, "not_found", exc.message)
-
-
-@app.exception_handler(StarletteHTTPException)
-async def handle_http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-    code = {401: "unauthorized", 404: "not_found"}.get(exc.status_code, "http_error")
-    return error_response(exc.status_code, code, str(exc.detail), headers=exc.headers)
-
-
-@app.exception_handler(RequestValidationError)
-async def handle_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
-    details = [
-        {"field": ".".join(str(part) for part in err["loc"]), "message": err["msg"]}
-        for err in exc.errors()
-    ]
-    return error_response(422, "validation_error", "Request is not valid", details)
-
-
-@app.exception_handler(Exception)
-async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
-    return error_response(500, "internal_error", "Internal server error")
-
-
-# --- Section 6: token ---
-
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/token")
-
-
-def create_token(username: str) -> str:
-    payload = {"sub": username, "exp": datetime.now(UTC) + timedelta(minutes=30)}
-    return jwt.encode(payload, SECRET, algorithm="HS256")
-
-
-async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]) -> str:
-    try:
-        payload = jwt.decode(
-            token, SECRET, algorithms=["HS256"], options={"require": ["exp", "sub"]}
-        )
-    except jwt.InvalidTokenError as exc:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid token",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from exc
-    return payload["sub"]
-
-
-@app.post("/token", responses=documented(401, 422))
-async def login(form: Annotated[OAuth2PasswordRequestForm, Depends()]):
-    # Demo only: real services store password hashes, e.g. Argon2id (section 9).
-    if USERS.get(form.username) != form.password:
-        raise HTTPException(
-            status_code=401,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    return {"access_token": create_token(form.username), "token_type": "bearer"}
-
-
-# --- Endpoints ---
-
-
-@app.get("/health")
-async def health(request: Request):
-    return {"status": "ok", "started_at": request.app.state.started_at}
-
-
-@app.get("/documents/{document_id}", responses=documented(401, 404, 422))
-async def get_document(
-    document_id: int,
-    user: Annotated[str, Depends(get_current_user)],
-    repo: Annotated[MemoryRepository, Depends(get_repository)],
-):
-    document = await repo.get(document_id)
-    if document is None:
-        raise NotFoundError(f"Document {document_id} not found")
-    return document
-```
-
-</details>
-
-Щоб перевірити його, відкрийте `/docs`, натисніть **Authorize** і увійдіть як `analyst` з паролем `demo-password`. Потім запитайте документи `1`, `999` і `abc`: отримаєте 200, 404 і 422, і обидві помилки матимуть одну форму, ту саму, що описана в `/docs`.
+Запустити його можна так само, як попередні версії: скопіюйте в `data/local/archive.py`, відкрийте `/docs`, натисніть **Authorize** і увійдіть як `analyst` з паролем `demo-password`. Запити документів `1`, `999` і `abc` дадуть 200, 404 і 422, і обидві помилки матимуть одну форму, описану в `/docs`.
 
 ## 7. Обіцянка на роки
 

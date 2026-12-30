@@ -12,7 +12,7 @@
 - перевірити такий код тестом, якому не потрібен інтернет;
 - пояснити, який курс узято для суми в гривнях і чому саме його.
 
-Читання займе орієнтовно 20–25 хвилин, а разом із запуском прикладів близько години. У розділі 7 є [повний код прикладу](#увесь-приклад-в-одному-файлі), а наприкінці [конспект](#10-конспект).
+Читання займе орієнтовно 20–25 хвилин, а разом із запуском прикладів близько години. Наприкінці розділу 7 є посилання на [повний код прикладу](#увесь-приклад-в-одному-файлі), який відкривають після тасок, а наприкінці [конспект](#10-конспект).
 
 Приклади можна запускати. Створіть файл `data/local/rates.py` (ця папка не потрапляє в Git), міняйте його разом із текстом і виконуйте з кореня репозиторію:
 
@@ -190,26 +190,25 @@ df["exchangedate"] = pd.to_datetime(df["exchangedate"], format="%d.%m.%Y")
 
 `rate` тут не за одну єну, а за **десять**, про що каже поле `units`. Для євро й долара `units` дорівнює одиниці, тому помилки ніхто не помітить, доки не прийде рахунок із Японії, і сума вийде вдесятеро більшою. Отже, беремо `rate_per_unit`, курс за одиницю.
 
-Другий ендпоінт НБУ, з курсами всіх валют на дату, полів `units`, `rate_per_unit` і `calcdate` не має взагалі, а єну одразу показує за одну. Одна установа, дві адреси, дві форми. Щоб решта коду про це не думала, зводимо обидві до однієї таблиці:
+Другий ендпоінт НБУ, з курсами всіх валют на дату, полів `units`, `rate_per_unit` і `calcdate` не має взагалі, а єну одразу показує за одну. Одна установа, дві адреси, дві форми. Щоб решта коду про це не думала, обидві зводять до однієї таблиці. Саму техніку покажу на сусідній задачі з тими ж пастками: прайс постачальника, де дати записано через крапку, а ціну інколи дано за упаковку.
 
 ```python
-COLUMNS = ["exchangedate", "cc", "rate", "calcdate"]
+PRICE_COLUMNS = ["valid_from", "item", "price"]
 
 
-def to_dataframe(records: list[dict]) -> pd.DataFrame:
+def price_list_to_dataframe(records: list[dict]) -> pd.DataFrame:
     if not records:
-        return pd.DataFrame(columns=COLUMNS)
+        return pd.DataFrame(columns=PRICE_COLUMNS)
     df = pd.DataFrame.from_records(records)
-    if "rate_per_unit" in df.columns:
-        df["rate"] = df["rate_per_unit"]
-    df = df.reindex(columns=COLUMNS)
-    for col in ("exchangedate", "calcdate"):
-        df[col] = pd.to_datetime(df[col], format="%d.%m.%Y")
-    df["rate"] = pd.to_numeric(df["rate"])
-    return df.sort_values("exchangedate").reset_index(drop=True)
+    if "pack" in df.columns:  # some suppliers quote a box of 10
+        df["price"] = df["price"] / df["pack"].fillna(1)
+    df = df.reindex(columns=PRICE_COLUMNS)
+    df["valid_from"] = pd.to_datetime(df["valid_from"], format="%d.%m.%Y")
+    df["price"] = pd.to_numeric(df["price"])
+    return df.sort_values("valid_from").reset_index(drop=True)
 ```
 
-`reindex(columns=...)` лишає потрібні колонки, а ті, яких немає у відповіді, створює порожніми. Тому таблиця завжди має однакову форму, навіть коли записів нуль. Перетворення чужої форми на свою називають **нормалізацією**. На кроці 3 ми робитимемо те саме з накладними, але суворіше, моделями Pydantic.
+`reindex(columns=...)` лишає потрібні колонки, а ті, яких немає у відповіді, створює порожніми. Тому таблиця завжди має однакову форму, навіть коли записів нуль. Перетворення чужої форми на свою називають **нормалізацією**. Для курсів НБУ таку функцію, `to_dataframe`, ви напишете самі: колонки `exchangedate`, `cc`, `rate`, `calcdate`, а `rate` за одну одиницю валюти. На кроці 3 ми робитимемо те саме з накладними, але суворіше, моделями Pydantic.
 
 Тепер ми знаємо чотири пастки: статус, порожня відповідь, дата, одиниці. Як переконатися, що через місяць хтось не прибере одну з перевірок?
 
@@ -266,142 +265,26 @@ exchangedate  cc    rate   calcdate
 
 Візьмемо дату документа: 1200 × 49,4942 = 59 393,04 грн. Якби бухгалтер узяв курс понеділка, коли рахунок потрапив йому до рук, вийшло б 59 223,84 грн. Різниця 169,20 грн, і звірка показала б розбіжність там, де документи правильні. Тому правило вибору дати має бути одне для всіх документів і записане в коді. Яку саме дату брати для конкретної операції, вирішує не програміст, а бухгалтерія за правилами обліку. У прикладі ми беремо дату рахунку.
 
-Може статися, що на потрібну дату рядка в таблиці немає, наприклад ми завантажили коротший період. Тоді беремо останній курс **до** цієї дати. А якщо немає й такого, зупиняємося, бо порожня відповідь із розділу 4 саме тут стає помилкою:
+Може статися, що на потрібну дату рядка в таблиці немає, наприклад ми завантажили коротший період. Тоді беремо останній курс **до** цієї дати. А якщо немає й такого, зупиняємося, бо порожня відповідь із розділу 4 саме тут стає помилкою. Таке саме правило діє не лише для курсів. Ось ціна з прайсу, яка була чинною на дату замовлення:
 
 ```python
-def amount_in_uah(amount: Decimal, currency: str, doc_date: date, rates: pd.DataFrame) -> Decimal:
-    known = rates[(rates["cc"] == currency) & (rates["exchangedate"] <= pd.Timestamp(doc_date))]
+def price_on_date(item: str, order_date: date, prices: pd.DataFrame) -> Decimal:
+    known = prices[(prices["item"] == item) & (prices["valid_from"] <= pd.Timestamp(order_date))]
     if known.empty:
-        raise LookupError(f"no {currency} rate on or before {doc_date}")
-    rate = Decimal(str(known.sort_values("exchangedate").iloc[-1]["rate"]))
-    return (amount * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        raise LookupError(f"no price for {item} on or before {order_date}")
+    price = Decimal(str(known.sort_values("valid_from").iloc[-1]["price"]))
+    return price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 ```
 
-У цього правила є межа. Якщо таблиця закінчується місяць тому, функція спокійно візьме курс місячної давнини. У справжній системі варто обмежити, наскільки старий курс прийнятний; у навчальному прикладі ми це спрощуємо.
+Перерахунок рахунку в гривні, `amount_in_uah`, ви напишете самі за тим самим зразком.
 
-Чому тут `Decimal`, а не звичайне число? Тип `float` зберігає більшість десяткових дробів наближено. Перевірте: `round(2.675, 2)` поверне `2.67`, а не `2.68`. Для графіка це дрібниця, для звірки до копійки ні. `Decimal` рахує так, як ми на папері. Рядок посередині теж важливий: `Decimal(str(rate))` дає `49.4942`, а `Decimal(rate)` приніс би з собою весь двійковий хвіст. Докладно про гроші поговоримо на кроці 3.
+У цього правила є межа. Якщо таблиця закінчується місяць тому, функція спокійно візьме значення місячної давнини. У справжній системі варто обмежити, наскільки старе значення прийнятне; у навчальному прикладі ми це спрощуємо.
+
+Чому тут `Decimal`, а не звичайне число? Тип `float` зберігає більшість десяткових дробів наближено. Перевірте: `round(2.675, 2)` поверне `2.67`, а не `2.68`. Для графіка це дрібниця, для звірки до копійки ні. `Decimal` рахує так, як ми на папері. Рядок посередині теж важливий: `Decimal(str(49.4942))` дає `49.4942`, а `Decimal(49.4942)` приніс би з собою весь двійковий хвіст. Докладно про гроші поговоримо на кроці 3.
 
 ### Увесь приклад в одному файлі
 
-<details>
-<summary>Повний код <code>data/local/rates.py</code></summary>
-
-```python
-"""How much is an invoice of 1200 EUR dated 28.11.2026 in UAH?"""
-
-from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
-
-import httpx
-import pandas as pd
-
-COLUMNS = ["exchangedate", "cc", "rate", "calcdate"]
-
-
-def build_client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
-    return httpx.Client(
-        base_url="https://bank.gov.ua", timeout=httpx.Timeout(10.0), transport=transport
-    )
-
-
-def fetch_rates(client: httpx.Client, valcode: str, start: date, end: date) -> list[dict]:
-    if start > end:
-        raise ValueError(f"start {start} is after end {end}")
-    params = {
-        "start": start.strftime("%Y%m%d"),
-        "end": end.strftime("%Y%m%d"),
-        "valcode": valcode.lower(),
-        "sort": "exchangedate",
-        "order": "asc",
-        "json": "",
-    }
-    response = client.get("/NBU_Exchange/exchange_site", params=params)
-    response.raise_for_status()
-    records = response.json()
-    if not isinstance(records, list):
-        raise ValueError(f"unexpected NBU response: {records!r}")
-    return records
-
-
-def to_dataframe(records: list[dict]) -> pd.DataFrame:
-    if not records:
-        return pd.DataFrame(columns=COLUMNS)
-    df = pd.DataFrame.from_records(records)
-    if "rate_per_unit" in df.columns:
-        df["rate"] = df["rate_per_unit"]
-    df = df.reindex(columns=COLUMNS)
-    for col in ("exchangedate", "calcdate"):
-        df[col] = pd.to_datetime(df[col], format="%d.%m.%Y")
-    df["rate"] = pd.to_numeric(df["rate"])
-    return df.sort_values("exchangedate").reset_index(drop=True)
-
-
-def amount_in_uah(amount: Decimal, currency: str, doc_date: date, rates: pd.DataFrame) -> Decimal:
-    known = rates[(rates["cc"] == currency) & (rates["exchangedate"] <= pd.Timestamp(doc_date))]
-    if known.empty:
-        raise LookupError(f"no {currency} rate on or before {doc_date}")
-    rate = Decimal(str(known.sort_values("exchangedate").iloc[-1]["rate"]))
-    return (amount * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
-if __name__ == "__main__":
-    with build_client() as client:
-        rates = to_dataframe(fetch_rates(client, "EUR", date(2026, 11, 24), date(2026, 11, 28)))
-    print(rates.to_string(index=False))
-    print(amount_in_uah(Decimal("1200.00"), "EUR", date(2026, 11, 28), rates))  # 59393.04
-```
-
-</details>
-
-<details>
-<summary>Тести <code>data/local/test_rates.py</code></summary>
-
-Запуск: `uv run pytest data/local/test_rates.py`
-
-```python
-from datetime import date
-from decimal import Decimal
-
-import httpx
-import pytest
-from rates import amount_in_uah, build_client, fetch_rates, to_dataframe
-
-FRIDAY = {
-    "exchangedate": "27.11.2026",
-    "cc": "EUR",
-    "rate": 49.4942,
-    "units": 1,
-    "rate_per_unit": 49.4942,
-    "calcdate": "26.11.2026",
-}
-
-
-def mock_client(payload: object, status: int = 200) -> httpx.Client:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(status, json=payload)
-
-    return build_client(transport=httpx.MockTransport(handler))
-
-
-def test_server_error_is_not_data() -> None:
-    with mock_client({"error": "boom"}, status=500) as client, pytest.raises(httpx.HTTPStatusError):
-        fetch_rates(client, "EUR", date(2026, 11, 24), date(2026, 11, 28))
-
-
-def test_missing_date_uses_previous_rate() -> None:
-    with mock_client([FRIDAY]) as client:
-        rates = to_dataframe(fetch_rates(client, "EUR", date(2026, 11, 27), date(2026, 11, 27)))
-    assert amount_in_uah(Decimal("1200.00"), "EUR", date(2026, 11, 28), rates) == Decimal(
-        "59393.04"
-    )
-
-
-def test_no_rate_stops_the_calculation() -> None:
-    with pytest.raises(LookupError):
-        amount_in_uah(Decimal("1200.00"), "EUR", date(2026, 11, 28), to_dataframe([]))
-```
-
-</details>
+Повний код і тести лежать у теці розв'язків: [`rates.py`](solutions/rates.py) і [`test_rates.py`](solutions/test_rates.py). Відкривайте їх **після тасок** цього кроку, щоб порівняти зі своїм. Якщо подивитися раніше, писати вже не буде чого.
 
 ## 8. Уся картина разом
 

@@ -54,15 +54,23 @@ STEPS: dict[str, dict[str, dict[str, str]]] = {
         },
         f"{SRC}/core/security.py": {
             "create_access_token": stub(
-                "Зберіть payload із sub, iat та exp і підпишіть його через jwt.encode."
+                "Зберіть payload із sub (username), iat та exp і підпишіть його через "
+                "jwt.encode. now задає момент видачі: якщо його не передано, беріть поточний "
+                "час в UTC (тест передає минулий час, щоб отримати прострочений токен). Строк "
+                "дії: settings.access_token_expire_minutes. Алгоритм: settings.jwt_algorithm. "
+                "Секрет: settings.jwt_secret_key.get_secret_value(), бо SecretStr ховає "
+                "значення, доки його не попросять."
             ),
             "get_current_user": stub(
                 "Перевірте токен через jwt.decode з явним списком алгоритмів і обов'язковими "
-                "exp та sub. На будь-яку помилку відповідайте 401 (_unauthorized)."
+                "exp та sub. На будь-яку помилку відповідайте 401 (_unauthorized). Для "
+                "простроченого токена повідомлення: 'Token has expired'."
             ),
             "issue_token": stub(
                 "Порівняйте логін і пароль із налаштуваннями через hmac.compare_digest "
-                "(порівнюйте байти). Успіх: Token. Інакше: 401."
+                "(порівнюйте байти). Логін і пароль: settings.demo_username та "
+                "settings.demo_password.get_secret_value(). Успіх: Token, expires_in у "
+                "секундах. Інакше: 401 (_unauthorized)."
             ),
         },
         f"{SRC}/documents/router.py": {
@@ -83,7 +91,8 @@ STEPS: dict[str, dict[str, dict[str, str]]] = {
             ),
             "parse_amount": stub(
                 "Розберіть '1 234,56', '1234.56', int і float у Decimal. "
-                "Неоднозначні й некоректні значення відхиляйте через ValueError.",
+                "Неоднозначні й некоректні значення (зокрема одночасно ',' і '.') "
+                "відхиляйте через ValueError.",
                 "return Decimal(str(value))",
             ),
             "round_money": stub("Округліть до копійок за правилом ROUND_HALF_UP.", "return value"),
@@ -91,12 +100,19 @@ STEPS: dict[str, dict[str, dict[str, str]]] = {
         f"{SRC}/contracts/models.py": {
             "InvoiceLine.amounts_add_up": stub(
                 "Перевірте три правила рядка: кількість × ціна = сума, ПДВ = сума × ставка, "
-                "сума + ПДВ = разом. Порушення: ValueError.",
+                "сума + ПДВ = разом. Порушення: ValueError з текстами "
+                "'quantity × price != amount', 'VAT {отримано} != {очікувано}', "
+                "'amount + VAT != total' (тести шукають саме їх). Для перших двох правил "
+                "допуск TOLERANCE; у першому додайте похибку округлення ціни "
+                "quantity * PRICE_STEP / 2.",
                 "return self",
             ),
             "_check_totals": stub(
                 "Перевірте, що є рядки, їхні суми сходяться з сумами документа "
-                "і amount + vat == total.",
+                "(допуск TOLERANCE) і amount + vat == total. Тексти помилок: "
+                "'document must have at least one line', 'sum of line amounts != document "
+                "amount', 'sum of line VAT != document VAT', "
+                "'document amount + VAT != total'.",
                 "return None",
             ),
         },

@@ -91,8 +91,8 @@ round(Decimal("2.665"), 2)  # 2.66, а бухгалтер чекає 2.67
 
 ```python
 @model_validator(mode="after")
-def numbers_add_up(self) -> Self:
-    if abs(expected_vat - self.vat) > CENT:
+def balance_adds_up(self) -> Self:  # рахунок 207: початок + прихід − видача
+    if abs(self.opening + self.received - self.issued - self.closing) > GRAM:
         raise ValueError(...)
 ```
 

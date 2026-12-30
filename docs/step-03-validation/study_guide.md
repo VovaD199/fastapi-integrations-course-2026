@@ -12,7 +12,7 @@
 - відокремити формат джерела від внутрішньої моделі та підключити нове джерело, не чіпаючи решти системи;
 - вирішити, що відправити в карантин, а що пропустити з попередженням.
 
-Читання займе орієнтовно 35–45 хвилин, а разом із запуском прикладів до півтори години. У розділі 7 є [повний код прикладу](#увесь-приклад-в-одному-файлі), а наприкінці [конспект на одну сторінку](#11-конспект).
+Читання займе орієнтовно 35–45 хвилин, а разом із запуском прикладів до півтори години. Наприкінці розділу 7 є посилання на [повний код прикладу](#увесь-приклад-в-одному-файлі), який відкривають після тасок, а наприкінці [конспект на одну сторінку](#11-конспект).
 
 Приклади можна запускати. Створіть у корені проєкту файл `data/local/intake.py` (ця папка не потрапляє в Git), дописуйте його разом із текстом і відкривайте так:
 
@@ -117,7 +117,7 @@ Document.model_validate({"number": "РН-000125", "seller": "привіт", "tot
 
 У повному алгоритмі є дві тонкощі. Для кодів від 30 до 60 мільйонів ваги йдуть у порядку 7, 1, 2, 3, 4, 5, 6. А якщо остача вийшла 10, то однією цифрою її не записати, тож усі ваги збільшують на 2 і рахують ще раз; якщо знову 10, контрольною цифрою стає 0. Другий випадок рідкісний, і саме тому його легко забути. Запам'ятайте код `00123277`: він правильний, але перша спроба дає 10, і лише друга дає 7.
 
-Запишемо це функцією, а поруч зберемо повну перевірку:
+Функцію для ЄДРПОУ ви напишете самі за цим алгоритмом. Як таке правило стає типом, покажу на сусідньому коді: РНОКПП підприємця. У нього десять цифр і своя контрольна: перші дев'ять множать на ваги -1, 5, 7, 9, 4, 6, 10, 5, 7, суму ділять на 11, а від остачі беруть останню цифру.
 
 ```python
 import re
@@ -125,36 +125,28 @@ from typing import Annotated, Any
 
 from pydantic import BeforeValidator
 
+from integration_platform.contracts import Edrpou  # готовий тип: він знадобиться далі
+
 SPACES = re.compile(r"\s")  # \s also matches the no-break space from Excel
 
 
-def check_digit(first7: str) -> int:
-    digits = [int(ch) for ch in first7]
-    weights = [1, 2, 3, 4, 5, 6, 7]
-    if 30_000_000 <= int(first7) * 10 <= 60_000_000:
-        weights = [7, 1, 2, 3, 4, 5, 6]
-    for shift in (0, 2):
-        rest = sum(d * (w + shift) for d, w in zip(digits, weights, strict=True)) % 11
-        if rest < 10:
-            return rest
-    return 0
-
-
-def validate_edrpou(value: Any) -> str:
+def validate_ipn(value: Any) -> str:
     if not isinstance(value, str):
-        raise ValueError("EDRPOU must be a string: a number loses leading zeros")
+        raise ValueError("IPN must be a string: a number loses leading zeros")
     code = SPACES.sub("", value)
-    if not re.fullmatch(r"[0-9]{8}", code):
-        raise ValueError("EDRPOU must have exactly 8 digits")
-    if check_digit(code[:7]) != int(code[7]):
-        raise ValueError("EDRPOU check digit is wrong")
+    if not re.fullmatch(r"[0-9]{10}", code):
+        raise ValueError("IPN must have exactly 10 digits")
+    weights = [-1, 5, 7, 9, 4, 6, 10, 5, 7]
+    check = sum(int(d) * w for d, w in zip(code[:9], weights, strict=True)) % 11 % 10
+    if check != int(code[9]):
+        raise ValueError("IPN check digit is wrong")
     return code
 
 
-Edrpou = Annotated[str, BeforeValidator(validate_edrpou)]
+Ipn = Annotated[str, BeforeValidator(validate_ipn)]
 ```
 
-Останній рядок найважливіший. `Annotated` ви вже бачили на кроці 2: там до типу додавали `Depends`, тобто вказівку для FastAPI. Тут до типу `str` додано вказівку для Pydantic: «спершу проведи значення через `validate_edrpou`». Вийшов новий тип, і тепер досить написати в моделі `seller: Edrpou`. Правило записане один раз, а працюватиме в контрагенті, накладній, замовленні та відповіді API.
+Останній рядок найважливіший. `Annotated` ви вже бачили на кроці 2: там до типу додавали `Depends`, тобто вказівку для FastAPI. Тут до типу `str` додано вказівку для Pydantic: «спершу проведи значення через `validate_ipn`». Вийшов новий тип. Ваш `Edrpou` влаштований так само, і тепер досить написати в моделі `seller: Edrpou`. Правило записане один раз, а працюватиме в контрагенті, накладній, замовленні та відповіді API.
 
 Слово `Before` означає «до перевірки типу»: функція бачить значення таким, яким воно прийшло. Тому вона може прибрати пробіли з `" 0012 3458 "`, а число `123458` відхилити зі справжньою причиною. Її протилежність `AfterValidator` працює вже з готовим рядком; там число відкинув би сам Pydantic зі своїм загальним «Input should be a valid string».
 
@@ -165,7 +157,7 @@ from pydantic import TypeAdapter
 
 code = TypeAdapter(Edrpou)
 code.validate_python(" 0012 3458 ")  # '00123458'
-code.validate_python(123458)  # ValidationError: ... a number loses leading zeros
+code.validate_python(123458)  # ValidationError: ... it loses leading zeros
 ```
 
 Чому не дописати загублені нулі самим? `"123458".zfill(8)` дає `00123458`, і код навіть пройде перевірку. Але ми не знаємо, що ще сталося з цим значенням дорогою: може, загубилися не нулі, а останні цифри. Одного разу здогад виявиться хибним, і ми впевнено припишемо борг чужій компанії. Тому тримаймося правила: **очищати можна те, що не змінює змісту; вгадувати не можна**. Пробіл посередині коду змісту не несе. Відсутня цифра несе.
@@ -187,39 +179,28 @@ Decimal('0.1000000000000000055511151231257827021181583404541015625')
 
 `float` зберігає числа у двійковій системі, а одна десята в ній нескінченна, як одна третина в десятковій. Похибка мізерна, але бухгалтерія ставить питання «дорівнює чи ні», і тут 0,30000000000000004 вже не дорівнює 0,3. Тип `Decimal` рахує так, як люди на папері, у десятковій системі. (Інший чесний спосіб полягає в тому, щоб тримати суми цілим числом копійок, як у відповіді «Вчасно». Ми обрали `Decimal`, бо так суми читаються без перерахунку. А для середніх значень чи графіків `float` цілком годиться.)
 
-Тепер про неоднозначність. Рядок `1 234,56` зрозумілий. А `1,000`? В українському вивантаженні це одиниця з трьома знаками, в американському тисяча. Згадайте правило з попереднього розділу: вгадувати не можна. Помилитися тут означає помилитися в тисячу разів, тож тип має відмовити:
+Тепер про неоднозначність. Рядок `1 234,56` зрозумілий. А `1,000`? В українському вивантаженні це одиниця з трьома знаками, в американському тисяча. Згадайте правило з попереднього розділу: вгадувати не можна. Помилитися тут означає помилитися в тисячу разів, тож тип `Money` у проєкті відмовляє. Розбір суми ви напишете самі, а техніку покажу на сусідньому значенні, ставці у відсотках:
 
 ```python
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 
-CENT = Decimal("0.01")
+from integration_platform.contracts import Money, round_money  # готові: знадобляться далі
 
 
-def parse_money(value: Any) -> Decimal:
-    if not isinstance(value, str | int | Decimal) or isinstance(value, bool):
-        raise ValueError("money must be a string, an integer or a Decimal")
-    text = SPACES.sub("", str(value))
-    if isinstance(value, str) and re.search(r"[.,]\d{3,}$", text):
-        raise ValueError("ambiguous amount: is '1,000' one or a thousand?")
+def parse_percent(value: Any) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, str | int | Decimal):
+        raise ValueError("percent must be a string, an integer or a Decimal")
+    text = SPACES.sub("", str(value)).removesuffix("%")
     try:
-        amount = Decimal(text.replace(",", "."))
+        percent = Decimal(text.replace(",", "."))
     except InvalidOperation:
-        raise ValueError(f"not an amount: {value!r}") from None
-    if not amount.is_finite() or abs(amount) >= 10**15:
-        raise ValueError("amount is not finite or too large")
-    if amount != round_money(amount):
-        raise ValueError("amount has more than 2 decimal places")
-    return round_money(amount)
-
-
-def round_money(value: Decimal) -> Decimal:
-    return value.quantize(CENT, rounding=ROUND_HALF_UP)
-
-
-Money = Annotated[Decimal, BeforeValidator(parse_money)]
+        raise ValueError(f"not a percent: {value!r}") from None
+    if not percent.is_finite() or not 0 <= percent <= 100:
+        raise ValueError("percent must be between 0 and 100")
+    return percent
 ```
 
-Навіщо власна `round_money`, коли є вбудований `round`? Порівняйте:
+Копійки округлює функція `round_money`. Навіщо власна, коли є вбудований `round`? Порівняйте:
 
 ```python
 >>> round(Decimal("2.665"), 2)
@@ -230,7 +211,7 @@ Decimal('2.67')
 
 Для `Decimal` вбудований `round` округлює половину «до парного»: у довгих сумах це врівноважує похибки. В обліку звичніше округлювати половину вгору. Жоден спосіб не є помилкою, помилкою є **різні способи в різних місцях**. Ми обрали другий і записали його в одній функції. У реальному проєкті варто спитати бухгалтерію, як округлює саме їхня 1С.
 
-Помітьте й те, чого `parse_money` не робить: вона не округлює суму, яка прийшла. Округлювати можемо те, що порахували самі. Якщо ж джерело надіслало 583,333, це не наша копійка, і тихо її прибрати означає приховати чиюсь помилку.
+Помітьте й те, чого не робить розбір суми: вона не округлює суму, яка прийшла. Округлювати можемо те, що порахували самі. Якщо ж джерело надіслало 583,333, це не наша копійка, і тихо її прибрати означає приховати чиюсь помилку.
 
 З датами історія та сама. `24.11.2026` і `2026-11-20T00:00:00` зрозумілі, тож перебираємо відомі формати й відмовляємо решті:
 
@@ -268,16 +249,37 @@ datetime.date(2026, 2, 11)
 
 Подивіться на рядок накладної: фільтр масляний, 10 штук по 85,00, сума 850,00, ПДВ 20 % дорівнює 150,00, разом 1000,00. Кількість додатна, суми мають два знаки, `Money` усе схвалить. Але 20 % від 850 становить 170, а не 150.
 
-Жоден тип поля цього не помітить, бо він бачить одне число, а помилка живе **між** числами. Потрібна перевірка, яка запускається тоді, коли всі поля вже на місці:
+Жоден тип поля цього не помітить, бо він бачить одне число, а помилка живе **між** числами. Потрібна перевірка, яка запускається тоді, коли всі поля вже на місці. Покажу її на сусідньому прикладі, залишку на складі за рахунком 207: початок, плюс прихід, мінус видача мають дати кінець.
 
 ```python
 from typing import Self
 
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import ConfigDict, model_validator
 
 
 class Canonical(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class StockBalance(Canonical):
+    item: str
+    opening: Decimal
+    received: Decimal
+    issued: Decimal
+    closing: Decimal
+
+    @model_validator(mode="after")
+    def balance_adds_up(self) -> Self:
+        expected = self.opening + self.received - self.issued
+        if abs(expected - self.closing) > Decimal("0.001"):  # one gram of rounding
+            raise ValueError(f"{self.item}: closing {self.closing}, expected {expected}")
+        return self
+```
+
+Тепер рядок накладної. Поля такі:
+
+```python
+from pydantic import Field
 
 
 class Line(Canonical):
@@ -288,27 +290,15 @@ class Line(Canonical):
     amount: Money  # without VAT
     vat: Money
     total: Money
-
-    @model_validator(mode="after")
-    def numbers_add_up(self) -> Self:
-        price_error = self.quantity * Decimal("0.0000005")  # the price itself is rounded
-        if abs(self.quantity * self.price - self.amount) > CENT + price_error:
-            raise ValueError(f"{self.name}: quantity × price != amount")
-        expected = round_money(self.amount * self.vat_percent / 100)
-        if abs(expected - self.vat) > CENT:
-            raise ValueError(f"{self.name}: VAT {self.vat}, expected {expected}")
-        if self.amount + self.vat != self.total:
-            raise ValueError(f"{self.name}: amount + VAT != total")
-        return self
 ```
 
-`mode="after"` означає «після перевірки всіх полів», тож у `self` лежать готові `Decimal`, і правила читаються майже так, як їх сказав би бухгалтер. Тепер наш рядок отримує відповідь: `Фільтр масляний: VAT 150.00, expected 170.00`.
+`mode="after"` означає «після перевірки всіх полів», тож у `self` лежать готові `Decimal`, і правила читаються майже так, як їх сказав би бухгалтер. Для рядка накладної правил три: кількість × ціна дає суму, ПДВ дорівнює сумі, помноженій на ставку, а сума з ПДВ дає разом. Цей валідатор ви напишете самі, і тоді наш рядок отримає відмову: ПДВ має бути 170,00, а не 150,00.
 
 Чому перші два правила допускають копійку розбіжності, а третє ні? Поставте себе на місце джерела. Візьмімо 3 штуки по 33,33: це 99,99, а 20 % від них 19,998. Одна програма округлить до 20,00, інша обріже до 19,99, і обидві по-своєму мають рацію. Відкинувши другу, ми завалимо карантин справними документами. А додавання округлення не потребує: 99,99 і 20,00 завжди дають 119,99, тож тут поблажок немає. **Допуск ставлять там, де джерело законно могло порахувати інакше**, і рівно такий, яким може бути ця різниця. Сам запис ми не «підправляємо», а зберігаємо таким, яким він прийшов.
 
-З ціною є ще одна тонкість. Сім штук по 100 грн з ПДВ коштують без ПДВ 583,33, тобто 83,333333 за штуку. Якби ми зберегли ціну як `Money`, вийшло б 83,33 × 7 = 583,31, і справне замовлення не зійшлося б на дві копійки. Тому ціна за одиницю не є сумою в документі: це розрахункове число, і знаків їй потрібно більше. Залишок від її округлення враховує `price_error`.
+З ціною є ще одна тонкість. Сім штук по 100 грн з ПДВ коштують без ПДВ 583,33, тобто 83,333333 за штуку. Якби ми зберегли ціну як `Money`, вийшло б 83,33 × 7 = 583,31, і справне замовлення не зійшлося б на дві копійки. Тому ціна за одиницю не є сумою в документі: це розрахункове число, і знаків їй потрібно більше. Тому в першому правилі до допуску додають похибку округлення ціни: не більше `quantity × 0,0000005`.
 
-З документом те саме: його підсумок має дорівнювати сумі рядків.
+З документом те саме: його підсумок має сходитися з сумою рядків, із тим самим допуском в одну копійку. Ось його поля, а перевірку напишете самі:
 
 ```python
 class Document(Canonical):
@@ -318,13 +308,6 @@ class Document(Canonical):
     lines: tuple[Line, ...] = Field(min_length=1)
     total: Money
     order_number: str | None = None
-
-    @model_validator(mode="after")
-    def total_matches_lines(self) -> Self:
-        expected = sum(line.total for line in self.lines)
-        if expected != self.total:
-            raise ValueError(f"document total {self.total}, lines give {expected}")
-        return self
 ```
 
 Лишилося пояснити базовий клас. `frozen=True` забороняє змінювати об'єкт: якби після перевірки хтось написав `document.total = 5`, гарантія «цифри сходяться» тихо зникла б. А `extra="forbid"` відхиляє незнайомі поля. Хто міг би їх надіслати, побачимо зараз.
@@ -371,35 +354,71 @@ Raw-модель навмисно невибаглива. Вона не пере
 
 А чому копійки мають тип `StrictInt`, а не `int`? Обіцяна зустріч із мовчазним правилом Pydantic. За замовчуванням він поблажливий і перетворює схоже на потрібне: рядок `"5"` на число 5. Для параметрів адреси це зручно. А тепер уявіть, що «Вчасно» після оновлення почало надсилати гривні рядком: `"1200.00"`. Звичайний `int` мовчки зробив би з нього 1200 копійок, і накладна на 1200 гривень стала б накладною на 12. `StrictInt` приймає лише справжнє ціле число, тож ми дізнаємося про зміну одразу.
 
+Для 1С потрібні власна raw-модель і власний мапер. Поля там названо українською, тому в raw-моделі їм дають зручні імена, а справжню назву вказують через `alias`:
+
+```python
+class ErpItem(Raw):
+    description: str = Field(alias="Description")
+
+
+class ErpLine(Raw):
+    item: ErpItem = Field(alias="Номенклатура")
+    quantity: Decimal = Field(alias="Кількість", gt=0)
+    vat_rate: str = Field(alias="СтавкаПДВ")
+    amount: Decimal = Field(alias="Сума")
+    vat: Decimal = Field(alias="СумаПДВ")
+
+
+class ErpSupplier(Raw):
+    edrpou: str = Field(alias="КодПоЄДРПОУ")
+
+
+class ErpOrder(Raw):
+    number: str = Field(alias="Number")
+    date: str = Field(alias="Date")
+    supplier: ErpSupplier = Field(alias="Контрагент")
+    with_vat: bool = Field(alias="СумаВключаєПДВ")
+    total: Decimal = Field(alias="СумаДокументу")
+    lines: list[ErpLine] = Field(alias="Товари")
+```
+
 Мапер виглядає нудно, і це його чеснота:
 
 ```python
-def from_vchasno(raw: VchasnoDocument) -> Document:
-    lines = [
-        Line(
-            name=item.name,
-            quantity=item.qty,
-            price=Decimal(item.price) / 100,
-            vat_percent=vat_percent(item.vat_rate),
-            amount=Decimal(item.sum) / 100,
-            vat=Decimal(item.vat) / 100,
-            total=Decimal(item.sum + item.vat) / 100,
+VAT_PERCENT = {"20%": Decimal(20), "ПДВ20": Decimal(20)}
+
+
+def vat_percent(rate: str) -> Decimal:
+    if rate not in VAT_PERCENT:
+        raise ValueError(f"unknown VAT rate: {rate!r}")
+    return VAT_PERCENT[rate]
+
+
+def from_erp(raw: ErpOrder) -> Document:
+    lines = []
+    for line in raw.lines:
+        amount = line.amount - line.vat if raw.with_vat else line.amount
+        lines.append(
+            Line(
+                name=line.item.description,
+                quantity=line.quantity,
+                price=(amount / line.quantity).quantize(Decimal("0.000001")),
+                vat_percent=vat_percent(line.vat_rate),
+                amount=amount,
+                vat=line.vat,
+                total=amount + line.vat,
+            )
         )
-        for item in raw.items
-    ]
     return Document(
         number=raw.number,
-        doc_date=raw.date_document,
-        seller=raw.owner_edrpou,
+        doc_date=raw.date,
+        seller=raw.supplier.edrpou,
         lines=lines,
-        total=Decimal(raw.amount) / 100,
-        order_number=raw.order_ref,
+        total=raw.total,
     )
 ```
 
-Усе, що варто знати про «Вчасно», зібрано тут: копійки ділимо на 100, продавець зветься `owner`, ставка ПДВ записана як `"20%"`. Функція `vat_percent` шукає ставку в маленькому словнику й відмовляє, якщо не знайшла.
-
-Для 1С потрібні власна raw-модель і власний мапер. Поля в 1С названо українською, тому в raw-моделі їм дають зручні імена, а справжню назву вказують через `alias`: `total: Decimal = Field(alias="СумаДокументу")`. Відмінність у мапері одна, зате важлива: якщо `СумаВключаєПДВ` істинне, від суми рядка віднімаємо ПДВ. Обидві частини є в повному коді нижче.
+Усе, що варто знати про 1С, зібрано тут: якщо `СумаВключаєПДВ` істинне, від суми рядка віднімаємо ПДВ, а ставку шукаємо в маленькому словнику й відмовляємо, якщо не знайшли. Мапер для «Вчасно», `from_vchasno`, ви напишете самі: копійки поділити на 100, продавець зветься `owner`, підсумок лежить у `amount`.
 
 І ось заради чого це було. Після перекладу накладна й замовлення говорять однією мовою, тож звірка, мета всього проєкту, стає одним порівнянням:
 
@@ -437,7 +456,7 @@ invoice.total == order.total  # Decimal('1200.00') == Decimal('1200.00')
 Тепер зберемо все в одну функцію. Рівні йдуть по черзі, бо кожен спирається на попередній:
 
 ```python
-SOURCES = {"vchasno": (VchasnoDocument, from_vchasno), "erp": (ErpOrder, from_erp)}
+SOURCES = {"erp": (ErpOrder, from_erp)}  # додайте "vchasno", коли напишете свій мапер
 
 
 def check(source: str, payload: dict, today: date) -> Result:
@@ -464,314 +483,9 @@ def check(source: str, payload: dict, today: date) -> Result:
 
 ### Увесь приклад в одному файлі
 
-Вище ми показували лише головне. Ось уся приймальня з імпортами, мапером для 1С і невеликою перевіркою наприкінці. Замініть нею вміст `data/local/intake.py` і запускайте з кореня проєкту: приклад читає `testdata/`.
+Уся приймальня з імпортами, обома мапперами й невеликою перевіркою наприкінці лежить у [`solutions/intake.py`](solutions/intake.py). Там є все, що ви пишете самі, тому відкривайте її **після тасок** цього кроку. Приклад читає `testdata/`, тож запускайте з кореня проєкту: `uv run python docs/step-03-validation/solutions/intake.py`.
 
-<details>
-<summary><b>Показати повний код intake.py</b></summary>
-
-```python
-"""Learning example of step 3: document intake in a single file. Run from the project root."""
-
-import json
-import re
-from datetime import date, datetime
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
-from pathlib import Path
-from typing import Annotated, Any, Self
-
-from pydantic import (
-    BaseModel,
-    BeforeValidator,
-    ConfigDict,
-    Field,
-    StrictInt,
-    ValidationError,
-    model_validator,
-)
-
-CENT = Decimal("0.01")
-SPACES = re.compile(r"\s")  # \s also matches the no-break space from Excel
-
-
-# --- Section 3: ЄДРПОУ ---
-
-
-def check_digit(first7: str) -> int:
-    digits = [int(ch) for ch in first7]
-    weights = [1, 2, 3, 4, 5, 6, 7]
-    if 30_000_000 <= int(first7) * 10 <= 60_000_000:
-        weights = [7, 1, 2, 3, 4, 5, 6]
-    for shift in (0, 2):
-        rest = sum(d * (w + shift) for d, w in zip(digits, weights, strict=True)) % 11
-        if rest < 10:
-            return rest
-    return 0
-
-
-def validate_edrpou(value: Any) -> str:
-    if not isinstance(value, str):
-        raise ValueError("EDRPOU must be a string: a number loses leading zeros")
-    code = SPACES.sub("", value)
-    if not re.fullmatch(r"[0-9]{8}", code):
-        raise ValueError("EDRPOU must have exactly 8 digits")
-    if check_digit(code[:7]) != int(code[7]):
-        raise ValueError("EDRPOU check digit is wrong")
-    return code
-
-
-Edrpou = Annotated[str, BeforeValidator(validate_edrpou)]
-
-
-# --- Section 4: money and dates ---
-
-
-def parse_money(value: Any) -> Decimal:
-    if not isinstance(value, str | int | Decimal) or isinstance(value, bool):
-        raise ValueError("money must be a string, an integer or a Decimal")
-    text = SPACES.sub("", str(value))
-    if isinstance(value, str) and re.search(r"[.,]\d{3,}$", text):
-        raise ValueError("ambiguous amount: is '1,000' one or a thousand?")
-    try:
-        amount = Decimal(text.replace(",", "."))
-    except InvalidOperation:
-        raise ValueError(f"not an amount: {value!r}") from None
-    if not amount.is_finite() or abs(amount) >= 10**15:
-        raise ValueError("amount is not finite or too large")
-    if amount != round_money(amount):
-        raise ValueError("amount has more than 2 decimal places")
-    return round_money(amount)
-
-
-def round_money(value: Decimal) -> Decimal:
-    return value.quantize(CENT, rounding=ROUND_HALF_UP)
-
-
-def parse_date(value: Any) -> date:
-    for pattern in ("%d.%m.%Y", "%Y-%m-%dT%H:%M:%S"):
-        try:
-            return datetime.strptime(value, pattern).date()
-        except (TypeError, ValueError):
-            continue
-    raise ValueError(f"unknown date format: {value!r}")
-
-
-Money = Annotated[Decimal, BeforeValidator(parse_money)]
-UaDate = Annotated[date, BeforeValidator(parse_date)]
-
-
-# --- Section 5: canonical models, the numbers must add up ---
-
-
-class Canonical(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-
-class Line(Canonical):
-    name: str
-    quantity: Decimal = Field(gt=0)
-    price: Decimal = Field(ge=0)  # without VAT, up to 6 decimal places
-    vat_percent: Decimal
-    amount: Money  # without VAT
-    vat: Money
-    total: Money
-
-    @model_validator(mode="after")
-    def numbers_add_up(self) -> Self:
-        price_error = self.quantity * Decimal("0.0000005")  # the price itself is rounded
-        if abs(self.quantity * self.price - self.amount) > CENT + price_error:
-            raise ValueError(f"{self.name}: quantity × price != amount")
-        expected = round_money(self.amount * self.vat_percent / 100)
-        if abs(expected - self.vat) > CENT:
-            raise ValueError(f"{self.name}: VAT {self.vat}, expected {expected}")
-        if self.amount + self.vat != self.total:
-            raise ValueError(f"{self.name}: amount + VAT != total")
-        return self
-
-
-class Document(Canonical):
-    number: str = Field(min_length=1)
-    doc_date: UaDate
-    seller: Edrpou
-    lines: tuple[Line, ...] = Field(min_length=1)
-    total: Money
-    order_number: str | None = None
-
-    @model_validator(mode="after")
-    def total_matches_lines(self) -> Self:
-        expected = sum(line.total for line in self.lines)
-        if expected != self.total:
-            raise ValueError(f"document total {self.total}, lines give {expected}")
-        return self
-
-
-# --- Section 6: raw models and mappers ---
-
-
-class Raw(BaseModel):
-    model_config = ConfigDict(extra="ignore", frozen=True)
-
-
-class VchasnoLine(Raw):
-    name: str
-    qty: Decimal
-    price: StrictInt
-    vat_rate: str
-    sum: StrictInt
-    vat: StrictInt
-
-
-class VchasnoDocument(Raw):
-    number: str
-    date_document: str
-    owner_edrpou: str
-    amount: StrictInt
-    order_ref: str | None = None
-    items: list[VchasnoLine]
-
-
-class ErpItem(Raw):
-    description: str = Field(alias="Description")
-
-
-class ErpLine(Raw):
-    item: ErpItem = Field(alias="Номенклатура")
-    quantity: Decimal = Field(alias="Кількість", gt=0)
-    vat_rate: str = Field(alias="СтавкаПДВ")
-    amount: Decimal = Field(alias="Сума")
-    vat: Decimal = Field(alias="СумаПДВ")
-
-
-class ErpSupplier(Raw):
-    edrpou: str = Field(alias="КодПоЄДРПОУ")
-
-
-class ErpOrder(Raw):
-    number: str = Field(alias="Number")
-    date: str = Field(alias="Date")
-    supplier: ErpSupplier = Field(alias="Контрагент")
-    with_vat: bool = Field(alias="СумаВключаєПДВ")
-    total: Decimal = Field(alias="СумаДокументу")
-    lines: list[ErpLine] = Field(alias="Товари")
-
-
-VAT_PERCENT = {"20%": Decimal(20), "ПДВ20": Decimal(20)}
-
-
-def vat_percent(rate: str) -> Decimal:
-    if rate not in VAT_PERCENT:
-        raise ValueError(f"unknown VAT rate: {rate!r}")
-    return VAT_PERCENT[rate]
-
-
-def from_vchasno(raw: VchasnoDocument) -> Document:
-    lines = [
-        Line(
-            name=item.name,
-            quantity=item.qty,
-            price=Decimal(item.price) / 100,
-            vat_percent=vat_percent(item.vat_rate),
-            amount=Decimal(item.sum) / 100,
-            vat=Decimal(item.vat) / 100,
-            total=Decimal(item.sum + item.vat) / 100,
-        )
-        for item in raw.items
-    ]
-    return Document(
-        number=raw.number,
-        doc_date=raw.date_document,
-        seller=raw.owner_edrpou,
-        lines=lines,
-        total=Decimal(raw.amount) / 100,
-        order_number=raw.order_ref,
-    )
-
-
-def from_erp(raw: ErpOrder) -> Document:
-    lines = []
-    for line in raw.lines:
-        amount = line.amount - line.vat if raw.with_vat else line.amount
-        lines.append(
-            Line(
-                name=line.item.description,
-                quantity=line.quantity,
-                price=(amount / line.quantity).quantize(Decimal("0.000001")),
-                vat_percent=vat_percent(line.vat_rate),
-                amount=amount,
-                vat=line.vat,
-                total=amount + line.vat,
-            )
-        )
-    return Document(
-        number=raw.number,
-        doc_date=raw.date,
-        seller=raw.supplier.edrpou,
-        lines=lines,
-        total=raw.total,
-    )
-
-
-# --- Section 7: one decision for every document ---
-
-SOURCES = {"vchasno": (VchasnoDocument, from_vchasno), "erp": (ErpOrder, from_erp)}
-
-
-class Result(BaseModel):
-    outcome: str
-    document: Document | None = None
-    errors: list[str] = []
-    warnings: list[str] = []
-
-
-def quarantine(level: str, exc: Exception) -> Result:
-    if not isinstance(exc, ValidationError):
-        return Result(outcome="quarantined", errors=[f"{level}: {exc}"])
-    errors = []
-    for error in exc.errors():
-        field = ".".join(str(part) for part in error["loc"]) or "document"
-        errors.append(f"{level}: {field}: {error['msg']}")
-    return Result(outcome="quarantined", errors=errors)
-
-
-def check(source: str, payload: dict, today: date) -> Result:
-    raw_model, mapper = SOURCES[source]
-    try:
-        raw = raw_model.model_validate(payload)
-    except ValidationError as exc:
-        return quarantine("schema", exc)
-    try:
-        document = mapper(raw)
-    except (ValueError, ArithmeticError) as exc:  # ValidationError is a ValueError too
-        return quarantine("business", exc)
-    warnings = []
-    if document.doc_date > today:
-        warnings.append("future_date")
-    if source == "vchasno" and document.order_number is None:
-        warnings.append("no_order")
-    return Result(outcome="validated", document=document, warnings=warnings)
-
-
-if __name__ == "__main__":
-    invoice = json.loads(Path("testdata/vchasno/documents.json").read_text("utf-8"))["documents"][0]
-    order = json.loads(Path("testdata/erp_1c/purchase_orders.json").read_text("utf-8"))["value"][0]
-    today = date(2026, 12, 28)
-
-    good = check("vchasno", invoice, today)
-    expected = check("erp", order, today)
-    print(good.outcome, good.document.number, good.document.total)
-    print(expected.outcome, expected.document.number, expected.document.total)
-    print("order and invoice match:", good.document.total == expected.document.total)
-
-    del invoice["number"]
-    print(check("vchasno", invoice, today).errors)
-    invoice |= {"number": "РН-000125", "amount": 110000}
-    print(check("vchasno", invoice, today).errors)
-    invoice |= {"amount": 120000, "date_document": "15.01.2027", "order_ref": None}
-    print(check("vchasno", invoice, today).warnings)
-```
-
-</details>
-
-Команда `uv run python data/local/intake.py` надрукує:
+Ця команда надрукує:
 
 ```text
 validated РН-000125 1200.00
@@ -782,7 +496,7 @@ order and invoice match: True
 ['future_date', 'no_order']
 ```
 
-Тепер зробіть останній дослід: проведіть через `check` другий документ «Вчасно», рахунок РН-000131.
+Тепер зробіть останній дослід: проведіть через `check` другий документ «Вчасно», рахунок РН-000131. Свого мапера для «Вчасно» ви ще не написали, тому запустіть готову приймальню, не відкриваючи її коду: `uv run python -i docs/step-03-validation/solutions/intake.py`.
 
 ```python
 documents = json.loads(Path("testdata/vchasno/documents.json").read_text("utf-8"))["documents"]

@@ -223,7 +223,7 @@ uv run pytest tests/test_types.py tests/test_models.py tests/test_ingestion.py
 
 Якщо тести API не запускаються з помилкою про ЄДРПОУ, перевірка коду ще має помилку: демо-документи створюються під час запуску застосунку. Вправи кроку робіть після цього.
 
-Коли закінчите, порівняйте свій код з еталоном: `git diff main -- src/`. Підглянути один файл: `git show main:src/integration_platform/<шлях>`. Почати спочатку: `git restore src/` (незбережені зміни в `src/` зникнуть). Комітьте, коли функції вже написані, щоб лінтер не заважав.
+Коли закінчите, порівняйте свій код з еталоном: `git fetch template`, потім `git diff template/main -- src/`. Підглянути один файл: `git show template/main:src/integration_platform/<шлях>`. (Якщо ви клонували сам репозиторій курсу, замість `template/main` пишіть `main`.) Почати спочатку: `git restore src/` (незбережені зміни в `src/` зникнуть). Комітьте, коли функції вже написані, щоб лінтер не заважав.
 
 ## Типові помилки
 
@@ -239,7 +239,7 @@ uv run pytest tests/test_types.py tests/test_models.py tests/test_ingestion.py
 ## Перевір себе
 
 ```bash
-uv run pytest          # 134 passed (і тести ваших вправ)
+uv run pytest          # 166 passed (і тести ваших вправ)
 uv run ruff check .    # All checks passed!
 ```
 

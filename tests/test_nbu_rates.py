@@ -37,6 +37,9 @@ def test_fetch_rates_sends_expected_query() -> None:
     assert params["start"] == "20261124"
     assert params["end"] == "20261128"
     assert params["valcode"] == "usd"
+    assert params["sort"] == "exchangedate"
+    assert params["order"] == "asc"
+    assert "json" in params  # without it NBU answers with XML
 
 
 def test_fetch_rates_raises_on_server_error() -> None:
@@ -50,12 +53,17 @@ def test_fetch_rates_rejects_reversed_range() -> None:
 
 
 def test_to_dataframe_types_and_order() -> None:
-    df = to_dataframe(load("usd_2026-11-24_2026-11-28.json"))
+    records = load("usd_2026-11-24_2026-11-28.json")
+    df = to_dataframe(records[::-1])  # the order of the answer is not our order
 
     assert list(df.columns) == ["exchangedate", "cc", "rate", "calcdate"]
     assert pd.api.types.is_datetime64_any_dtype(df["exchangedate"])
     assert df["exchangedate"].iloc[0] == pd.Timestamp("2026-11-24")
     assert df["rate"].iloc[1] == pytest.approx(45.3541)
+
+    # 01.12 is the first of December: without an explicit format pandas reads 12 January.
+    december = to_dataframe([records[0] | {"exchangedate": "01.12.2026"}])
+    assert december["exchangedate"].iloc[0] == pd.Timestamp("2026-12-01")
 
 
 def test_weekend_rate_repeats_last_calculation() -> None:
