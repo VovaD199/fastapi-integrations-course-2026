@@ -68,7 +68,10 @@ def purchase_order_from_erp(raw: ErpPurchaseOrderRaw) -> PurchaseOrder:
         # 1С rounds the price to kopecks, hence half a kopeck of slack per unit.
         price = parse_amount(line.price)
         if abs(quantity * price - amount) > TOLERANCE + quantity * Decimal("0.005"):
-            raise ValueError(f"line {line.line_number}: price {price} × {quantity} != {amount}")
+            raise ValueError(
+                f"line {line.line_number}: price {price} × {quantity} != {amount} "
+                "(a discount in 1С or a mistyped price)"
+            )
         if raw.prices_include_vat:  # 1С can keep prices with VAT: take VAT out
             amount -= vat
         lines.append(
