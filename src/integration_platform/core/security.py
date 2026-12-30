@@ -10,6 +10,7 @@ from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel
 
 from integration_platform.core.config import Settings, get_settings
+from integration_platform.core.errors import ErrorResponse
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token")
 
@@ -67,7 +68,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@auth_router.post("/token", response_model=Token)
+@auth_router.post("/token", response_model=Token, responses={401: {"model": ErrorResponse}})
 async def issue_token(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     settings: Annotated[Settings, Depends(get_settings)],

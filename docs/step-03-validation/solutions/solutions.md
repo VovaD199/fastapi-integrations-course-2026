@@ -278,3 +278,27 @@ def test_medoc_tax_invoice(testdata):
 - `ET.fromstring` отримує байти, тож кодування `windows-1251` береться з декларації. Якщо спершу зробити `.decode("utf-8")`, кирилиця зламається.
 - У XML немає ПДВ рядка, тож мапер рахує його сам. Модель `Invoice` потім перевіряє, що сума ПДВ рядків дорівнює `R03G11`: якщо M.E.Doc округлив інакше, ми це побачимо.
 - Номер `77` перетворюється на `ПН-77`, щоб збігатися з тим, як документ записаний в обліку. Таке правило варто узгодити з бухгалтерією і зафіксувати тестом.
+
+## Вправа 5
+
+```python
+"""Reconciliation of an ERP order with the supplier's invoice."""
+
+from integration_platform.contracts import TOLERANCE, Invoice, PurchaseOrder
+
+
+def reconcile(order: PurchaseOrder, invoice: Invoice) -> list[str]:
+    expected = {line.name: line for line in order.lines}
+    actual = {line.name: line for line in invoice.lines}
+    problems = [f"{name}: немає в рахунку" for name in expected.keys() - actual.keys()]
+    problems += [f"{name}: немає в замовленні" for name in actual.keys() - expected.keys()]
+    for name in expected.keys() & actual.keys():
+        want, got = expected[name], actual[name]
+        if want.quantity != got.quantity:
+            problems.append(f"{name}: кількість {got.quantity}, а замовляли {want.quantity}")
+        if abs(want.amount - got.amount) > TOLERANCE:
+            problems.append(f"{name}: сума {got.amount}, а в замовленні {want.amount}")
+    return sorted(problems)
+```
+
+Зіставлення за назвою є спрощенням: два однакові товари в різних рядках словник зіллє, а назви в постачальника часто відрізняються. У справжній системі зіставляють за кодом товару, а коди пов'язують довідником відповідностей.

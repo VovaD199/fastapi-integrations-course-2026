@@ -95,6 +95,18 @@ def ensure_label(github: GitHub, name: str) -> None:
             raise
 
 
+def existing_issues(github: GitHub) -> dict[str, dict[str, Any]]:
+    """All issues of the repository by title, so that a second run reuses them."""
+    found: dict[str, dict[str, Any]] = {}
+    page = 1
+    while batch := github.call("GET", f"/issues?state=all&per_page=100&page={page}"):
+        for issue in batch:
+            if "pull_request" not in issue:
+                found.setdefault(issue["title"], issue)
+        page += 1
+    return found
+
+
 def create(github: GitHub, repo: str, step: int | str) -> int:
     """Create all issues of the step and return the number of the epic."""
     if github.call("GET").get("is_template"):
@@ -107,17 +119,25 @@ def create(github: GitHub, repo: str, step: int | str) -> int:
         ensure_label(github, name)
 
     # Texts refer to each other, so first reserve all numbers, then write the bodies.
-    # The epic gets its labels last, so a run that failed half-way does not count as done.
-    epic_number = github.call("POST", "/issues", {"title": epic.title})["number"]
+    # The epic gets its labels last, so a run that failed half-way does not count as done,
+    # and the next run picks up the issues that already exist instead of creating copies.
+    existing = existing_issues(github)
+    epic_issue = existing.get(epic.title) or github.call("POST", "/issues", {"title": epic.title})
+    epic_number = epic_issue["number"]
     created = [
-        github.call("POST", "/issues", {"title": task.title, "labels": task.labels})
+        existing.get(task.title)
+        or github.call("POST", "/issues", {"title": task.title, "labels": task.labels})
         for task in tasks
     ]
     numbers = [issue["number"] for issue in created]
     for task, issue in zip(tasks, created, strict=True):
         body = render(task.body, repo, epic_number, numbers)
         github.call("PATCH", f"/issues/{issue['number']}", {"body": body})
-        github.call("POST", f"/issues/{epic_number}/sub_issues", {"sub_issue_id": issue["id"]})
+        try:
+            github.call("POST", f"/issues/{epic_number}/sub_issues", {"sub_issue_id": issue["id"]})
+        except urllib.error.HTTPError as exc:
+            if exc.code != 422:  # 422: already a sub-issue after the failed run
+                raise
     body = render(epic.body, repo, epic_number, numbers)
     github.call("PATCH", f"/issues/{epic_number}", {"body": body, "labels": epic.labels})
     return epic_number

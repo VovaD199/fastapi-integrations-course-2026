@@ -38,6 +38,14 @@ def test_erp_prices_with_vat_are_converted() -> None:
     assert (first.price, first.amount, first.vat) == (Decimal("85.00"), Decimal("850.00"), 170)
     assert first.item_code == "00-00000123"
 
+    # a price that does not give the sum of the line, and a zero quantity
+    for change, message in (({"Ціна": 999999}, "price"), ({"Кількість": 0}, "quantity")):
+        wrong = copy.deepcopy(ORDERS[0])
+        wrong["Товари"][0] |= change
+        result = validate_document(SourceSystem.ERP_1C, wrong, TODAY)
+        assert result.outcome is Outcome.QUARANTINED
+        assert message in result.errors[0].message
+
 
 @pytest.mark.parametrize("price", ["100", "99.99", "0.07"])
 def test_erp_prices_with_vat_add_up_for_any_quantity(price: str) -> None:
@@ -47,7 +55,8 @@ def test_erp_prices_with_vat_add_up_for_any_quantity(price: str) -> None:
         total = Decimal(price) * quantity
         vat = round_money(total / 6)
         order["Товари"] = order["Товари"][:1]
-        order["Товари"][0] |= {"Кількість": quantity, "Сума": str(total), "СумаПДВ": str(vat)}
+        line = {"Кількість": quantity, "Ціна": price, "Сума": str(total), "СумаПДВ": str(vat)}
+        order["Товари"][0] |= line
         order["СумаДокументу"] = str(total)
         result = validate_document(SourceSystem.ERP_1C, order, TODAY)
         assert result.outcome is Outcome.VALIDATED, (quantity, result.errors)
