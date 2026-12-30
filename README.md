@@ -9,10 +9,16 @@
 Цей репозиторій є шаблоном курсу. Працюйте у власній копії:
 
 1. Натисніть **Use this template → Create a new repository** ([пряме посилання](https://github.com/VovaD199/fastapi-integrations-course-2026/generate)). Опцію **Include all branches** не вмикайте.
-2. У своєму репозиторії відкрийте **Actions → Create step tasks → Run workflow** і виберіть крок. З'являться епік і таски цього кроку: сам GitHub issues із шаблону не копіює.
+2. Створіть епік і таски кроку. Сам GitHub issues із шаблону не копіює, тож це робить workflow курсу [Create step tasks](.github/workflows/create-step-tasks.yml):
+   - **у своїй копії** відкрийте вкладку **Actions**: вона у верхньому рядку репозиторію, поруч із **Code**, **Issues** і **Pull requests** (не в **Settings**);
+   - у списку ліворуч виберіть **Create step tasks**;
+   - праворуч натисніть **Run workflow**, виберіть номер кроку й підтвердьте зеленою кнопкою **Run workflow**;
+   - дочекайтеся зеленої позначки біля запуску.
+
+   Немає вкладки **Actions**? Увімкніть її: **Settings → Actions → General → Allow all actions and reusable workflows**. У самому шаблоні курсу workflow навмисно завершується помилкою, запускайте його лише у своїй копії.
 3. Відкрийте епік у вкладці **Issues** і почніть із розділу «Підготовка».
 
-Кожна таска завершується pull request у `main` вашого репозиторію. Кроки, для яких уже є таски, видно у списку вибору.
+Кожна таска завершується pull request у `main` вашого репозиторію. Кроки, для яких уже є таски, видно у списку вибору в **Run workflow**.
 
 ## Швидкий старт
 
