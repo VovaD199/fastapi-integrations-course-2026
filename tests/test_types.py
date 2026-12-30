@@ -8,7 +8,15 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 from tests.conftest import load_json
 
-from integration_platform.contracts import Edrpou, Ipn, Money, UaDate, UaIban, VatRate
+from integration_platform.contracts import (
+    Edrpou,
+    Ipn,
+    Money,
+    UaDate,
+    UaIban,
+    VatRate,
+    round_money,
+)
 
 CASES = load_json("dirty/cases.json")
 ADAPTERS = {
@@ -46,6 +54,11 @@ def test_bad_value_is_rejected(kind: str, case: dict[str, Any]) -> None:
 
 def test_money_is_serialized_as_string() -> None:
     assert ADAPTERS["money"].dump_json(Decimal("1200")) == b'"1200.00"'
+
+
+def test_round_money_is_half_up() -> None:
+    """Accounting rounds half a kopeck up; Python's default would give 2.66."""
+    assert round_money(Decimal("2.665")) == Decimal("2.67")
 
 
 def test_float_arithmetic_is_rejected() -> None:
