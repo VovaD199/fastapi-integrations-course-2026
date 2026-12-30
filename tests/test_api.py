@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 
@@ -91,6 +92,26 @@ def test_expired_token_is_rejected(client: TestClient) -> None:
     response = client.get("/api/v1/documents", headers={"Authorization": f"Bearer {token}"})
     error = assert_error(response, 401, "unauthorized")
     assert "expired" in error["message"].lower()
+
+
+@pytest.mark.parametrize(
+    ("key", "algorithm", "claims"),
+    [
+        ("someone-else-secret-someone-else-secret", "HS256", {"sub": "analyst", "exp": 2**31}),
+        (None, "none", {"sub": "analyst", "exp": 2**31}),
+        ("ours", "HS256", {"sub": "analyst"}),
+        ("ours", "HS256", {"exp": 2**31}),
+    ],
+    ids=["foreign-signature", "alg-none", "no-exp", "no-sub"],
+)
+def test_forged_token_is_rejected(
+    client: TestClient, key: str | None, algorithm: str, claims: dict
+) -> None:
+    if key == "ours":
+        key = get_settings().jwt_secret_key.get_secret_value()
+    token = jwt.encode(claims, key, algorithm=algorithm)
+    response = client.get("/api/v1/documents", headers={"Authorization": f"Bearer {token}"})
+    assert_error(response, 401, "unauthorized")
 
 
 # --- documents ----------------------------------------------------------------

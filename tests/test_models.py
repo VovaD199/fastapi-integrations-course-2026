@@ -77,6 +77,20 @@ def test_vat_rounding_tolerates_one_kopeck() -> None:
     InvoiceLine.model_validate(
         line(quantity="3", price="33.33", amount="99.99", vat="19.99", total="119.98")
     )
+    # two kopecks are already a mistake, for VAT and for quantity × price alike
+    with pytest.raises(ValidationError, match="VAT"):
+        InvoiceLine.model_validate(line(vat="170.02", total="1020.02"))
+    with pytest.raises(ValidationError, match="quantity × price != amount"):
+        InvoiceLine.model_validate(line(amount="850.02", total="1020.02"))
+
+
+def test_document_totals_tolerate_one_kopeck_only() -> None:
+    Invoice.model_validate(invoice(amount="850.01", total="1020.01"))
+    Invoice.model_validate(invoice(vat="170.01", total="1020.01"))
+    with pytest.raises(ValidationError, match="sum of line amounts"):
+        Invoice.model_validate(invoice(amount="850.02", total="1020.02"))
+    with pytest.raises(ValidationError, match="sum of line VAT"):
+        Invoice.model_validate(invoice(vat="170.02", total="1020.02"))
 
 
 @pytest.mark.parametrize(

@@ -51,5 +51,5 @@ M.E.Doc поки не має конектора. Нехай `POST /api/v1/sync/m
 <details>
 <summary>Підказка</summary>
 
-`app.dependency_overrides[get_repository] = lambda: InMemoryDocumentRepository(documents=[])`. Вам знадобиться доступ до `get_repository` — подумайте, з якого модуля його імпортувати.
+`client.app.dependency_overrides[get_repository] = lambda: InMemoryDocumentRepository(documents=[])`. Підміняти треба в тому застосунку, до якого йдуть запити: фікстура `client` створює власний через `create_app()`, тому підміна в `main.app` на неї не вплине. Вам знадобиться доступ до `get_repository`, тож подумайте, з якого модуля його імпортувати.
 </details>
