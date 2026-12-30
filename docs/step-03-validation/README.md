@@ -241,7 +241,7 @@ uv run pytest tests/test_types.py tests/test_models.py tests/test_ingestion.py
 ## Перевір себе
 
 ```bash
-uv run pytest          # 167 passed (і тести ваших вправ)
+uv run pytest          # 169 passed (і тести ваших вправ)
 uv run ruff check .    # All checks passed!
 ```
 

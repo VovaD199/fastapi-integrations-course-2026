@@ -4,6 +4,7 @@
     {"input": "00123458", "valid": true, "expected": "00123458", "note": "leading zeros kept"},
     {"input": " 0012 3458 ", "valid": true, "expected": "00123458", "note": "spaces from Excel"},
     {"input": "31234562", "valid": true, "expected": "31234562", "note": "code in 30–60 mln range uses other weights"},
+    {"input": "00123277", "valid": true, "expected": "00123277", "note": "first pass gives 10: weights are shifted by 2"},
     {"input": 123458, "valid": false, "note": "number from Excel: zeros already lost"},
     {"input": "123458", "valid": false, "note": "6 digits"},
     {"input": "00123456", "valid": false, "note": "wrong check digit"},
