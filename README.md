@@ -50,8 +50,9 @@ src/integration_platform/
   core/         # спільне: налаштування, формат помилок, JWT (крок 2)
   documents/    # API документів (кроки 2, 6)
   agent/        # AI-агент (крок 13)
+  analytics/    # формули ПДВ і звірка (кроки 4, 10)
   contracts/    # спільні типи (ЄДРПОУ, IBAN, Money), канонічні моделі й події (крок 3)
-scripts/                # навчальні скрипти: курси НБУ, стартові версії, створення тасок
+scripts/                # навчальні скрипти: курси НБУ, стартові версії, створення тасок, перевірка тестів
 .github/course/         # тексти епіків і тасок кожного кроку
 tests/
 testdata/               # спільні синтетичні дані: 1С, «Вчасно», M.E.Doc, Excel, YouControl
@@ -69,11 +70,12 @@ docs/step-XX-<назва>/   # матеріали кроків: README, впра
 | 2·0 | Практика HTTP-клієнта: курси НБУ → pandas | [docs/step-02-0-http-client](docs/step-02-0-http-client/README.md) |
 | 2 | API-сервіси (FastAPI), JWT | [docs/step-02-fastapi](docs/step-02-fastapi/README.md) |
 | 3 | Валідація та моделі (Pydantic) | [docs/step-03-validation](docs/step-03-validation/README.md) |
-| 4–13 | Тести, конектори, БД, MinIO, ARQ, моніторинг, аналітика, CI, сервіси, AI-агенти | з'являться |
+| 4 | Тести (pytest), звірка, CI | [docs/step-04-testing](docs/step-04-testing/README.md) |
+| 5–13 | Конектори, БД, MinIO, ARQ, моніторинг, аналітика, контрактні тести, сервіси, AI-агенти | з'являться |
 
 ## Стартові версії
 
-Для кроків 2·0, 2 і 3 головні функції можна написати самому: `uv run python -m scripts.start_step 2` (або `2.0`, `3`) у власній гілці. Подробиці в README кроку.
+Для кроків 2·0, 2, 3 і 4 головні функції можна написати самому: `uv run python -m scripts.start_step 2` (або `2.0`, `3`, `4`) у власній гілці. Подробиці в README кроку.
 
 ## Ліцензія
 

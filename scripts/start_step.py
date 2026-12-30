@@ -1,6 +1,6 @@
 """Prepare the starter version of a course step: blank the functions the student writes.
 
-    uv run python -m scripts.start_step 2     # or 2.0, 3
+    uv run python -m scripts.start_step 2     # or 2.0, 3, 4
 
 The reference code stays in the course template (`template/main`), or in `main` if you cloned the
 course repository itself. Work in your own branch.
@@ -123,10 +123,19 @@ STEPS: dict[str, dict[str, dict[str, str]]] = {
             ),
         },
     },
+    "4": {
+        f"{SRC}/analytics/vat.py": {
+            "vat_included": stub(
+                "Знайдіть ПДВ, який уже сидить у сумі total. Сума з ПДВ складається зі "
+                "100 частин суми без ПДВ і rate.percent частин податку. Округліть через "
+                "round_money. Спершу напишіть тести в tests/test_vat.py."
+            ),
+        },
+    },
 }
 
 
-def _functions(tree: ast.Module) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
+def find_functions(tree: ast.Module) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
     found = {}
     for node in tree.body:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -140,7 +149,7 @@ def _functions(tree: ast.Module) -> dict[str, ast.FunctionDef | ast.AsyncFunctio
 
 def blank(source: str, bodies: dict[str, str]) -> str:
     """Return ``source`` with the bodies of the named functions replaced."""
-    functions = _functions(ast.parse(source))
+    functions = find_functions(ast.parse(source))
     missing = sorted(set(bodies) - set(functions))
     if missing:
         raise KeyError(f"functions not found: {', '.join(missing)}")
